@@ -292,6 +292,38 @@ def test_delete_all_removes_only_what_the_user_may_delete(site, samples):
     assert site["admin"].post("/captures/delete").status_code == 303 and abe.get(f"/a/{theirs}").status_code == 404
 
 
+def test_the_audit_log_says_who_did_what_on_which_capture(site, samples):
+    ann, bob, val = _user(site, "ann"), _user(site, "bob"), _user(site, "val")
+    aid = upload(ann, samples / "http_scenarios.pcap").rsplit("/", 1)[1]
+    val.get(f"/a/{aid}")
+    ann.get(f"/export/{aid}/requests.csv")
+    assert bob.get(f"/a/{aid}").status_code == 404  # another group
+    assert val.post(f"/a/{aid}/delete").status_code == 403  # a viewer
+    admin = site["admin"]
+    assert admin.post("/users/val/update", data=dict(full_name="Val", employee_id="E1", group="red", role="analyst")).status_code == 303
+    ann.post(f"/a/{aid}/delete")
+    rows = records.read_audit(site["settings"])
+    def one(**want):
+        found = [r for r in rows if all(r.get(k) == v for k, v in want.items())]
+        assert found, want
+        return found[0]
+    up = one(event="upload", user="ann")
+    assert up["name"] == "http_scenarios.pcap" and up["role"] == "analyst" and up["group"] == "red" and up["client"] and up["method"] == "POST"
+    assert one(event="analyzed", user="ann", target=aid)["name"] == "http_scenarios.pcap"
+    assert one(event="view", user="val", target=aid)["name"] == "http_scenarios.pcap"
+    assert one(event="export", user="ann", target=aid)["detail"] == "requests.csv"
+    assert one(event="denied", user="bob", target=aid)["outcome"] == "denied"
+    assert one(event="denied", user="val", path=f"/a/{aid}/delete")["outcome"] == "denied"
+    assert one(event="user_changed", name="val")["detail"] == "role: viewer → analyst"
+    assert one(event="delete", user="ann", target=aid)["name"] == "http_scenarios.pcap"
+    page = admin.get("/audit", params=dict(user="ann")).text
+    assert "Deleted a capture" in page and "http_scenarios.pcap" in page and "bob" not in page.split("<tbody>")[1]
+    assert "Refused" in admin.get("/audit", params=dict(outcome="denied")).text
+    csv = admin.get("/audit.csv", params=dict(event="view"))
+    assert csv.headers["content-type"].startswith("text/csv") and csv.text.splitlines()[0].startswith("time,event,outcome,user")
+    assert any(r["event"] == "audit_export" for r in records.read_audit(site["settings"]))
+
+
 def test_users_and_groups_are_managed_by_the_admin(site):
     admin = site["admin"]
     page = admin.get("/users").text
@@ -392,7 +424,7 @@ def test_retention_counts_from_the_last_view(settings, samples):
     (b.dir / ".seen").touch()  # b was opened just now
     assert engine.purge(settings) == 1
     assert not a.dir.exists() and b.dir.exists()
-    assert any(r["event"] == "expired" and r["detail"] == a.id for r in records.read_audit(settings))
+    assert any(r["event"] == "expired" and r["target"] == a.id and r["name"] for r in records.read_audit(settings))
 
 
 def test_opening_an_analysis_marks_it_seen(site, samples):

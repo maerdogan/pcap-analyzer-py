@@ -1,4 +1,5 @@
 """Run analyses in the background, a few at a time."""
+import contextlib
 import shutil
 import threading
 import traceback
@@ -6,7 +7,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
-from .. import engine, knowledge, tshark
+from .. import engine, knowledge, records, tshark
 
 MAX_WAITING = 20
 
@@ -67,6 +68,9 @@ class Jobs:
         finally:
             limit.close()
             shutil.rmtree(tmpdir, ignore_errors=True)
+            with contextlib.suppress(Exception):  # the activity log must not stop a job from ending
+                records.audit(self.settings, "analyzed", "server", job.error or ("cancelled" if state == "cancelled" else ""), job.user,
+                              outcome="ok" if state == "done" else "failed", group=job.group, target=job.analysis_id, name=job.filename)
             job.state = state  # last, so whoever sees the end also finds the files gone
 
     def cancel(self, jid):

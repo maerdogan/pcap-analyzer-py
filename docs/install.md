@@ -153,6 +153,7 @@ With a self-signed certificate, add `--cafile cert.pem`. On a server with only `
 | `PCAP_ANALYZER_WORKDIR` | `~/.local/share/pcap-analyzer` | The data folder: captures, results, users, settings, the activity log and the encryption keys, all encrypted once the master key is set. Uploads and running analyses use private `.tmp-` folders in it. Back it up together with the master key |
 | `PCAP_ANALYZER_MAX_SIZE_MB` | `1000` | Largest accepted capture. Captures over 100 MB are read in parts of whole connections |
 | `PCAP_ANALYZER_TTL_DAYS` | `7` | An analysis nobody opened for this many days is deleted, at start and every hour. One never opened counts from its upload |
+| `PCAP_ANALYZER_AUDIT_STDOUT` | | `1` prints each activity log line as JSON on standard output as well, for a log collector or SIEM |
 | `PCAP_ANALYZER_MAX_JOBS` | `2` | Analyses running at once |
 | `PCAP_ANALYZER_KEEP_CAPTURE` | `1` | Keep the capture for PCAP export, `0` to delete it after analysis. The Statistics tab, TCP graphs, Flow Graph, Follow Stream and Export Objects read the kept capture, so they need `1` |
 | `PCAP_ANALYZER_GEOIP_DIR` | none | A folder of MaxMind GeoLite2 `.mmdb` files. IP endpoints then show their country and AS number |

@@ -73,15 +73,27 @@ def _legacy_audit(workdir):
     old.unlink()
 
 
-def audit(settings, event, client, detail="", user=""):
-    audit_to(settings.workdir, event, client, detail, user)
+# What one line of the activity log holds: when, who (user, role, group, and token when an API token was used), from where (address and
+# browser), what (event and its outcome, the method and path asked for) and on what (the capture id and file name, or the user, group or
+# setting changed), with a free text detail.
+AUDIT_FIELDS = ("time", "event", "outcome", "user", "role", "group", "via", "client", "agent", "method", "path", "target", "name", "detail")
+OUTCOMES = ("ok", "denied", "failed")
 
 
-def audit_to(workdir, event, client, detail="", user=""):
-    """Each line is encrypted with the public key alone, so lines are added while the vault is locked too."""
+def audit(settings, event, client, detail="", user="", **more):
+    audit_to(settings.workdir, event, client, detail, user, **more)
+
+
+def audit_to(workdir, event, client, detail="", user="", **more):
+    """Each line is encrypted with the public key alone, so lines are added while the vault is locked too.
+    With PCAP_ANALYZER_AUDIT_STDOUT=1 each line is also printed as JSON, for a log collector or SIEM."""
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
-    line = json.dumps(dict(time=time.time(), event=event, client=client, user=user or "", detail=str(detail)[:300]))
+    row = dict(time=time.time(), event=event, outcome=more.pop("outcome", None) or "ok", user=user or "", client=client or "", detail=str(detail or "")[:1000])
+    row.update({k: str(v)[:300] for k, v in more.items() if k in AUDIT_FIELDS and v not in (None, "")})
+    line = json.dumps(row)
+    if os.environ.get("PCAP_ANALYZER_AUDIT_STDOUT") == "1":
+        print(json.dumps(dict(audit=row)), flush=True)
     v = vault.of(workdir)
     with _audit_lock:
         _legacy_audit(workdir)
@@ -93,7 +105,17 @@ def audit_to(workdir, event, client, detail="", user=""):
             f.write(line + "\n")
 
 
-def read_audit(settings, event=None, limit=500):
+def _matches(row, event, user, outcome, text):
+    if event and row.get("event") != event:
+        return False
+    if user and row.get("user", "").lower() != user.lower():
+        return False
+    if outcome and row.get("outcome", "ok") != outcome:
+        return False
+    return not text or text.lower() in " ".join(str(row.get(k, "")) for k in AUDIT_FIELDS[1:]).lower()
+
+
+def read_audit(settings, event=None, limit=500, user=None, outcome=None, text=None):
     v = vault.of(settings.workdir)
     path = audit_file(settings.workdir)
     try:
@@ -118,8 +140,9 @@ def read_audit(settings, event=None, limit=500):
             return []
         except (OSError, ValueError, binascii.Error):
             continue
-        if not event or row.get("event") == event:
-            row.setdefault("user", "")
+        for k in AUDIT_FIELDS:
+            row.setdefault(k, "ok" if k == "outcome" else "")
+        if _matches(row, event, user, outcome, text):
             found.append(row)
     return found
 

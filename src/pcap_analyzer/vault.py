@@ -508,7 +508,7 @@ class Vault:
             del self._alerts[:-MAX_ALERTS]
         LOG.warning("File integrity: %s: %s", name, reason)
         from . import records  # records writes through the vault
-        records.audit_to(self.workdir, "file_tampered", "server", f"{name}: {reason}")
+        records.audit_to(self.workdir, "file_tampered", "server", reason, outcome="failed", target=name)
 
     def alerts(self):
         with self.lock_:

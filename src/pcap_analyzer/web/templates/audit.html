@@ -1,16 +1,29 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Activity log") }}{% endblock %}
 {% block main %}
-<header class="page-head"><div><h1>{{ _("Activity log") }}</h1><p class="muted">{{ _("Who did what, from which address and when. Each line is kept encrypted.") }}</p></div></header>
+<header class="page-head"><div><h1>{{ _("Activity log") }}</h1><p class="muted">{{ _("Who did what, on which capture, user or setting, from which address and when, and whether it was done or refused. Each line is kept encrypted.") }}</p></div></header>
 <section class="panel">
-  <form method="get" action="/audit" class="inline">
-    <label>{{ _("Event") }} <select id="event" name="event" data-submit><option value="">{{ _("All") }}</option>{% for e in events %}<option {% if e == event %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+  <form method="get" action="/audit" class="inline audit-filter">
+    <label>{{ _("User") }} <select name="user" data-submit><option value="">{{ _("All") }}</option>{% for u in users %}<option {% if u == user %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+    <label>{{ _("Event") }} <select name="event" data-submit><option value="">{{ _("All") }}</option>{% for code, label in events.items() %}<option value="{{ code }}" {% if code == event %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>{{ _("Result") }} <select name="outcome" data-submit><option value="">{{ _("All") }}</option>{% for code, label in outcomes.items() %}<option value="{{ code }}" {% if code == outcome %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>{{ _("Search") }} <input type="search" name="q" value="{{ q }}" placeholder="{{ _("File, address, detail") }}"></label>
+    <button>{{ _("Filter") }}</button>
+    <a class="button" href="/audit.csv?{{ request.query_params }}">{{ _("Download CSV") }}</a>
   </form>
 </section>
 {% if rows %}
-<section class="panel flush"><div class="table-wrap"><table>
-  <thead><tr><th>{{ _("Time") }}</th><th>{{ _("Event") }}</th><th>{{ _("User") }}</th><th>{{ _("Address") }}</th><th>{{ _("Details") }}</th></tr></thead>
-  <tbody>{% for r in rows %}<tr><td>{{ r.time | when }}</td><td>{{ r.event }}</td><td>{{ r.user }}</td><td>{{ r.client }}</td><td>{{ r.detail }}</td></tr>{% endfor %}</tbody>
+<section class="panel flush"><div class="table-wrap"><table class="audit">
+  <thead><tr><th>{{ _("Time") }}</th><th>{{ _("User") }}</th><th>{{ _("Event") }}</th><th>{{ _("Target") }}</th><th>{{ _("Result") }}</th><th>{{ _("Address") }}</th><th>{{ _("Details") }}</th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td class="nowrap">{{ r.time | when }}</td>
+    <td>{% if r.user %}<b>{{ r.user }}</b>{% else %}<span class="muted">{{ _("System") }}</span>{% endif %}{% if r.role %}<br><small class="muted">{{ role_labels()[r.role] if r.role in role_labels() else r.role }}{% if r.group %} · {{ r.group }}{% endif %}{% if r.via == "token" %} · {{ _("API token") }}{% endif %}</small>{% endif %}</td>
+    <td title="{{ r.event }}">{{ events.get(r.event, r.event) }}</td>
+    <td>{% if r.target and r.target in live %}<a href="/a/{{ r.target }}">{{ r.name or r.target }}</a>{% else %}{{ r.name or r.target }}{% endif %}{% if r.target and r.name and r.target != r.name %}<br><small class="muted">{{ r.target }}</small>{% endif %}</td>
+    <td><span class="status {{ 'done' if r.outcome == 'ok' else 'refused' }}">{{ outcomes.get(r.outcome, r.outcome) }}</span></td>
+    <td title="{{ r.agent }}">{{ r.client }}{% if r.method %}<br><small class="muted">{{ r.method }} {{ r.path }}</small>{% endif %}</td>
+    <td>{{ _(r.detail) if r.detail else "" }}</td>
+  </tr>{% endfor %}</tbody>
 </table></div></section>
 {% else %}<p class="empty">{{ _("No events yet.") }}</p>{% endif %}
 {% endblock %}

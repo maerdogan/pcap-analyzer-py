@@ -2,7 +2,9 @@
 import base64
 import binascii
 import contextlib
+import csv
 import datetime
+import io
 import ipaddress
 import json
 import logging
@@ -36,9 +38,21 @@ ANALYSIS_PATH = re.compile(r"/(?:a|export|api/a)/([^/]+)")
 API_ANALYSIS_PATH = re.compile(r"/api/v1/analyses/([^/]+)")
 JOB_PATH = re.compile(r"/jobs/([^/]+)")
 API_JOB_PATH = re.compile(r"/api/v1/jobs/([^/]+)")
-AUDIT_EVENTS = ("login", "login_failed", "logout", "password_changed", "upload", "delete", "export", "follow", "notes", "baseline", "thresholds",
-                "token_created", "token_revoked", "api_upload", "api_delete", "expired", "user_added", "user_changed", "user_password", "user_deleted",
-                "group_added", "group_changed", "group_deleted", "ldap_settings", "ai_settings", "vault_set_up", "master_key_changed", "master_key_shown", "file_tampered")
+# Every event of the activity log, with the words the page shows for it.
+AUDIT_LABELS = {
+    "login": "Signed in", "login_failed": "Sign-in failed", "logout": "Signed out", "password_changed": "Changed their password",
+    "denied": "Refused", "upload": "Uploaded a capture", "analyzed": "Analysis finished", "view": "Opened a capture", "compare": "Compared captures",
+    "export": "Downloaded", "follow": "Followed a connection", "notes": "Saved notes", "baseline": "Set the baseline", "delete": "Deleted a capture",
+    "expired": "Removed after the retention time", "api_upload": "Uploaded a capture through the API", "api_read": "Read a capture through the API",
+    "api_delete": "Deleted a capture through the API", "thresholds": "Changed the thresholds", "token_created": "Made an API token",
+    "token_revoked": "Revoked an API token", "user_added": "Added a user", "user_changed": "Changed a user", "user_password": "Reset a user's password",
+    "user_deleted": "Deleted a user", "group_added": "Added a group", "group_changed": "Changed a group", "group_deleted": "Deleted a group",
+    "ldap_settings": "Changed the LDAP settings", "ai_settings": "Changed the AI settings", "vault_set_up": "Set the master key",
+    "master_key_changed": "Changed the master key", "master_key_shown": "Showed the master key", "file_tampered": "A file was changed by hand",
+    "audit_export": "Downloaded the activity log",
+}
+AUDIT_EVENTS = tuple(AUDIT_LABELS)
+OUTCOME_LABELS = {"ok": "Done", "denied": "Refused", "failed": "Failed"}
 CHUNK = 1 << 20
 KEY_LIMIT = CHUNK
 KEYLOG_LIMIT = 512 * CHUNK  # NetScaler writes the keys of every session it serves, about 60 MB in four busy minutes
@@ -116,6 +130,12 @@ def _base36(n):
         digits = "0123456789abcdefghijklmnopqrstuvwxyz"[d] + digits
         if not n:
             return digits
+
+
+def _cell(value):
+    """A spreadsheet must not run a cell as a formula."""
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 def _bad(message, code=400):
@@ -250,9 +270,20 @@ def create_app(settings=None, https=False):
     def me(request):
         return getattr(request.state, "who", None)
 
-    def log(request, event, detail=""):
+    def capture_name(aid):
+        try:
+            return engine.open_analysis(aid, settings).meta.get("filename")
+        except Exception:  # noqa: BLE001 - gone, locked or damaged: the id alone is logged
+            return None
+
+    def log(request, event, detail="", target=None, name=None, outcome="ok", user=None):
+        """One line of the activity log: who, from where, what, on what and how it ended. target is a capture id unless name is given."""
         who = me(request)
-        records.audit(settings, event, request.client.host if request.client else "unknown", detail, who.name if who else "")
+        if target and name is None and engine.ID.fullmatch(str(target)):
+            name = capture_name(target)
+        records.audit(settings, event, request.client.host if request.client else "unknown", detail, user if user is not None else who.name if who else "",
+                      outcome=outcome, role=who.role if who else "", group=(who.group or "") if who else "", via="token" if who and who.token else "",
+                      agent=request.headers.get("user-agent", "")[:200], method=request.method, path=request.url.path, target=target, name=name)
 
     words = re.findall(r'\bt\("([^"]+)"\)', (HERE / "static/app.js").read_text())
     templates.env.globals.update(version=__version__, assets=_assets_stamp(), display_filters=display_filters.PRESETS, tab_labels=TAB_LABELS, _=knowledge.t, warning_text=knowledge.warnings, lang=knowledge.language,
@@ -341,7 +372,7 @@ def create_app(settings=None, https=False):
             if who is not None:
                 return who
             auth.failed(client)
-            records.audit(settings, "login_failed", client, user if sent else "")
+            log(request, "login_failed", "API", user=user if sent else "", outcome="failed")
         return JSONResponse({"error": knowledge.t("A valid API token is required.")}, 401)
 
     def go(request, path):
@@ -393,6 +424,7 @@ def create_app(settings=None, https=False):
                 return waiting(request)
         request.state.who = who
         if not who.can(needed_role(request.method, path)):
+            log(request, "denied", "Your role cannot do this.", outcome="denied")
             return forbidden(request, knowledge.t("Your role cannot do this."))
         ids, job_ids = named(path, request.query_params)
         for aid in ids:
@@ -403,11 +435,15 @@ def create_app(settings=None, https=False):
             except vault.Locked:
                 return waiting(request)
             if not who.sees(a.meta.get("group")):
+                log(request, "denied", "The capture belongs to another group.", target=aid, outcome="denied")
                 return forbidden(request, knowledge.t("This analysis does not exist. It may have passed its retention time."), 404)
             engine.seen(aid, settings)
+            if path.startswith(API_PREFIX) and request.method == "GET":
+                log(request, "api_read", target=aid, name=a.meta.get("filename"))
         for jid in job_ids:
             job = jobs.get(jid)
             if job is not None and not who.sees(job.group):
+                log(request, "denied", "The job belongs to another group.", target=jid, name=job.filename, outcome="denied")
                 return forbidden(request, knowledge.t("This analysis job is no longer known. Upload the capture again."), 404)
         return None
 
@@ -424,6 +460,8 @@ def create_app(settings=None, https=False):
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
+        if exc.status_code == 403:
+            log(request, "denied", exc.detail, outcome="denied")
         if request.url.path.startswith("/api/"):
             return JSONResponse({"error": exc.detail}, exc.status_code)
         if is_htmx(request):
@@ -473,10 +511,11 @@ def create_app(settings=None, https=False):
         except vault.Locked:
             return waiting(request)
         if not token:
-            records.audit(settings, "login_failed", client, username)
+            log(request, "login_failed", user=username, outcome="failed")
             return page(request, "login.html", 401, error=knowledge.t("The user name or password is wrong."))
         who = auth.current(token)
-        records.audit(settings, "login", client, "", who.name)
+        request.state.who = who
+        log(request, "login", "LDAP" if who.source == "ldap" else "")
         resp = RedirectResponse(first_page(who), 303)
         resp.set_cookie(COOKIE, token, httponly=True, samesite="strict", secure=https, max_age=12 * 3600)
         return resp
@@ -527,7 +566,7 @@ def create_app(settings=None, https=False):
                      host_a: str = Form(""), host_b: str = Form(""), port: str = Form(""), start: str = Form(""),
                      end: str = Form(""), display_filter: str = Form(""), decode_as: str = Form("")):
         job = await accept(me(request), capture, keylog, rsa_key, host_a, host_b, port, start, end, display_filter, more, decode_as)
-        log(request, "upload", capture.filename)
+        log(request, "upload", f"job {job.id}", name=capture.filename)
         return page(request, "_job.html", job=job)
 
     async def accept(who, capture, keylogs, rsa_key, host_a, host_b, port, start, end, display_filter, more=(), decode_as=""):
@@ -612,7 +651,7 @@ def create_app(settings=None, https=False):
     @app.post("/a/{aid}/delete")
     def delete(request: Request, aid: str):
         may_delete(request, aid)
-        log(request, "delete", aid)
+        log(request, "delete", target=aid)
         engine.delete(aid, settings)
         return RedirectResponse("/", 303)
 
@@ -622,8 +661,10 @@ def create_app(settings=None, https=False):
         who = me(request)
         if not who.can("analyst"):
             _bad(knowledge.t("Only the one who uploaded it, or an admin, can delete this capture."), 403)
-        gone = [m["id"] for m in records.search(settings, visible(who), "") if who.may_delete(m) and engine.delete(m["id"], settings)]
-        log(request, "delete", f"all: {len(gone)}")
+        for m in records.search(settings, visible(who), ""):
+            if who.may_delete(m):
+                log(request, "delete", "Delete all", target=m["id"], name=m.get("filename"))
+                engine.delete(m["id"], settings)
         return RedirectResponse("/", 303)
 
     def tab_context(a, tab, who):
@@ -659,18 +700,20 @@ def create_app(settings=None, https=False):
         a = opened(aid)
         who = me(request)
         name = "analysis.html" if not is_htmx(request) else f"_tab_{tab}.html"
+        if not is_htmx(request):
+            log(request, "view", target=a.id, name=a.meta.get("filename"))
         return page(request, name, tab=tab, baseline=records.baseline(settings, who.upload_group), deletable=who.may_delete(a.meta), **capture_ctx(a), **tab_context(a, tab, who))
 
     @app.post("/a/{aid}/notes")
     def save_notes(request: Request, aid: str, case: str = Form(""), tags: str = Form(""), note: str = Form("")):
         records.save_notes(settings, opened(aid).id, case, tags, note)
-        log(request, "notes", aid)
+        log(request, "notes", f"case: {case}; tags: {tags}"[:300], target=aid)
         return RedirectResponse(f"/a/{aid}", 303)
 
     @app.post("/a/{aid}/baseline")
     def set_baseline(request: Request, aid: str):
         records.set_baseline(settings, opened(aid).id, me(request).upload_group)
-        log(request, "baseline", aid)
+        log(request, "baseline", target=aid)
         return RedirectResponse(f"/a/{aid}", 303)
 
     @app.get("/a/{aid}/issue/{key}", response_class=HTMLResponse)
@@ -775,6 +818,7 @@ def create_app(settings=None, https=False):
         if q.get("a") and q.get("b"):
             a, b = opened(q["a"]), opened(q["b"])
             ctx.update(a=a, b=b)
+            log(request, "compare", f"with {b.meta.get('filename')} ({b.id})", target=a.id, name=a.meta.get("filename"))
             with a.connect() as da, b.connect() as db:
                 if q.get("mode") == "points":
                     ctx["points"] = compare.two_point(da, db, _offset_ms(q.get("offset_ms")))
@@ -811,7 +855,7 @@ def create_app(settings=None, https=False):
         if bad:
             _bad(knowledge.t("This line is not a URL pattern and seconds: {value}", value=bad[0]))
         records.save_thresholds(settings, value, parsed)
-        log(request, "thresholds")
+        log(request, "thresholds", f"slow: {value} s; {len(parsed)} URL targets")
         return RedirectResponse("/preferences", 303)
 
     @app.post("/tokens", response_class=HTMLResponse)
@@ -819,25 +863,42 @@ def create_app(settings=None, https=False):
         if group and group not in people.groups():
             _bad(knowledge.t("Choose one of the groups. An admin adds groups above."))
         token = records.new_token(settings, name, group or None)
-        log(request, "token_created", f"{name} {group}".strip())
+        log(request, "token_created", f"group: {group}" if group else "every group", name=name)
         return preferences(request, new_token=token)
 
     @app.post("/tokens/{tid}/delete")
     def token_delete(request: Request, tid: str):
         records.revoke_token(settings, tid)
-        log(request, "token_revoked", tid)
+        log(request, "token_revoked", name=tid)
         return RedirectResponse("/preferences", 303)
 
+    def audit_rows(event, user, outcome, q, limit):
+        return records.read_audit(settings, event or None, limit, user=user or None, outcome=outcome or None, text=q.strip() or None)
+
     @app.get("/audit", response_class=HTMLResponse)
-    def audit_page(request: Request, event: str = ""):
-        return page(request, "audit.html", section="audit", rows=records.read_audit(settings, event or None), event=event, events=AUDIT_EVENTS)
+    def audit_page(request: Request, event: str = "", user: str = "", outcome: str = "", q: str = ""):
+        names = sorted({u["name"] for u in people.list()} | {settings.admin_user})
+        return page(request, "audit.html", section="audit", rows=audit_rows(event, user, outcome, q, 1000), event=event, user=user, outcome=outcome, q=q,
+                    events={k: knowledge.t(v) for k, v in AUDIT_LABELS.items()}, outcomes={k: knowledge.t(v) for k, v in OUTCOME_LABELS.items()}, users=names,
+                    live=set(m["id"] for m in records.search(settings, visible(me(request)), "")))
+
+    @app.get("/audit.csv")
+    def audit_csv(request: Request, event: str = "", user: str = "", outcome: str = "", q: str = ""):
+        rows = audit_rows(event, user, outcome, q, records.AUDIT_KEEP)
+        log(request, "audit_export", f"{len(rows)} lines")
+        out = io.StringIO()
+        w = csv.writer(out)
+        w.writerow(records.AUDIT_FIELDS)
+        for r in rows:
+            w.writerow([datetime.datetime.fromtimestamp(r["time"]).astimezone().isoformat(timespec="seconds") if k == "time" else _cell(r.get(k, "")) for k in records.AUDIT_FIELDS])
+        return Response(out.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="activity-log.csv"'})
 
     @app.post(API_PREFIX + "captures", status_code=202)
     async def api_upload(request: Request, capture: UploadFile, keylog: list[UploadFile] = (), rsa_key: UploadFile | None = None,
                          host_a: str = Form(""), host_b: str = Form(""), port: str = Form(""), start: str = Form(""), end: str = Form(""), display_filter: str = Form(""),
                          decode_as: str = Form("")):
         job = await accept(me(request), capture, keylog, rsa_key, host_a, host_b, port, start, end, display_filter, (), decode_as)
-        log(request, "api_upload", capture.filename)
+        log(request, "api_upload", f"job {job.id}", name=capture.filename)
         return dict(job=job.id, state=job.state)
 
     @app.get(API_PREFIX + "jobs/{jid}")
@@ -859,7 +920,7 @@ def create_app(settings=None, https=False):
     def api_delete(request: Request, aid: str):
         a = opened(aid)
         may_delete(request, a.id)
-        log(request, "api_delete", aid)
+        log(request, "api_delete", target=aid)
         engine.delete(a.id, settings)
         return dict(deleted=aid)
 
@@ -889,7 +950,7 @@ def create_app(settings=None, https=False):
     @app.get("/export/{aid}/report.html")
     def export_report(request: Request, aid: str):
         a = opened(aid)
-        log(request, "export", f"{aid} report")
+        log(request, "export", "report", target=aid)
         with a.connect() as db:
             ctx = dict(a=a, m=a.meta, o=reports.overview(db, a.meta), budget=reports.time_budget(db), issues=reports.issues(db, a.meta), urls=reports.url_groups(db),
                        slow=reports.slowest(db), quality=reports.quality(a.meta), backends=reports.backends(db), notes=records.notes(settings, aid), css=(HERE / "static/app.css").read_text())
@@ -899,14 +960,14 @@ def create_app(settings=None, https=False):
     @app.get("/export/{aid}/requests.har")
     def export_har(request: Request, aid: str):
         a = opened(aid)
-        log(request, "export", f"{aid} har")
+        log(request, "export", "requests.har", target=aid)
         flt = inspect_filter(dict(request.query_params))
         return StreamingResponse(_streamed(a, lambda db: exports.har_chunks(db, flt)), media_type="application/json", headers=_attachment(a, "requests.har"))
 
     @app.get("/export/{aid}/{name}.{fmt}")
     def export_table(request: Request, aid: str, name: str, fmt: str):
         a = opened(aid)
-        log(request, "export", f"{aid} {name}.{fmt}")
+        log(request, "export", f"{name}.{fmt}", target=aid)
         if name not in exports.TABLES or fmt not in exports.FORMATS:
             _bad(knowledge.t("This export does not exist."), 404)
         return StreamingResponse(_streamed(a, lambda db: exports.render_chunks(exports.each_row(db, name, a.meta), fmt)), media_type=exports.FORMATS[fmt],
@@ -915,7 +976,7 @@ def create_app(settings=None, https=False):
     @app.get("/export/{aid}/conn/{stream}.pcapng")
     def export_stream(request: Request, aid: str, stream: int):
         a = opened(aid)
-        log(request, "export", f"{aid} connection {stream}")
+        log(request, "export", f"connection {stream} pcapng", target=aid)
         capture = a.dir / "capture"
         if not capture.exists():
             _bad(knowledge.t("The original capture was not kept, so packets cannot be exported."), 404)
@@ -1014,7 +1075,7 @@ def create_app(settings=None, https=False):
                 _bad(knowledge.t("This connection does not exist."), 404)
             requests = reports.one(db, "SELECT count(*) AS n FROM http_transactions WHERE stream = ?", [stream])["n"]
             exchanges = stats.follow_http(db, stream) if mode == "http" else None
-        log(request, "follow", f"{aid} connection {stream} {mode}")
+        log(request, "follow", f"connection {stream} {mode}", target=aid)
         f = dict(mode="http", chunks=[]) if mode == "http" else packet_view(lambda: stats.follow(a, settings, stream, mode))
         return page(request, "follow.html", f=f, exchanges=exchanges, requests=requests, stream=stream, **capture_ctx(a))
 
@@ -1052,7 +1113,7 @@ def create_app(settings=None, https=False):
         path = stats.object_path(a, name)
         if path is None:
             _bad(knowledge.t("This file does not exist."), 404)
-        log(request, "export", f"{aid} object {name}")
+        log(request, "export", f"object {name}", target=aid)
         return Response(vault.read_bytes(path), media_type="application/octet-stream", headers=_attachment(a, name))
 
     @app.get("/api/a/{aid}/waterfall/{stream}")
@@ -1104,7 +1165,7 @@ def create_app(settings=None, https=False):
         if problem:
             return ai_page(request, error=knowledge.t(problem), text=config, tool=tool)
         ai.save(settings, tool, config, model.strip())
-        log(request, "ai_settings", tool)
+        log(request, "ai_settings", f"tool: {tool}; model: {model}")
         return ai_page(request, message=knowledge.t("AI settings saved."))
 
     # ---- users, groups and LDAP: admins only, which the guard checks
@@ -1124,14 +1185,14 @@ def create_app(settings=None, https=False):
         if problem:
             return users_page(request, error=knowledge.t(problem))
         people.add_group(name, description)
-        log(request, "group_added", name)
+        log(request, "group_added", name=name)
         return users_page(request, message=knowledge.t("Group {name} was added.", name=name))
 
     @app.post("/users/groups/{name}/update")
     def group_update(request: Request, name: str, description: str = Form("")):
         if not people.update_group(name, description):
             _bad(knowledge.t("This group does not exist."), 404)
-        log(request, "group_changed", name)
+        log(request, "group_changed", name=name)
         return RedirectResponse("/users", 303)
 
     @app.post("/users/groups/{name}/delete", response_class=HTMLResponse)
@@ -1141,7 +1202,7 @@ def create_app(settings=None, https=False):
             _bad(knowledge.t("This group does not exist."), 404)
         if why == "users":
             return users_page(request, error=knowledge.t("Group {name} still has users. Move them to another group first.", name=name))
-        log(request, "group_deleted", name)
+        log(request, "group_deleted", name=name)
         return RedirectResponse("/users", 303)
 
     @app.post("/users/ldap", response_class=HTMLResponse)
@@ -1175,7 +1236,7 @@ def create_app(settings=None, https=False):
         if problem:
             return users_page(request, error=knowledge.t(problem, n=MIN_PASSWORD))
         people.add(name, full_name, employee_id, group, role, None if ldap else password, ldap)
-        log(request, "user_added", f"{name} {group} {role}")
+        log(request, "user_added", f"group: {group}; role: {role}; {'LDAP' if ldap else 'local'}", name=name)
         return users_page(request, message=knowledge.t("{name} was added.", name=name))
 
     def existing_user(name):
@@ -1195,8 +1256,11 @@ def create_app(settings=None, https=False):
             problem = "Enter the person's full name."
         if problem:
             return users_page(request, error=knowledge.t(problem))
+        before = people.get(name) or {}
         people.update(name, full_name, employee_id, group, role)
-        log(request, "user_changed", f"{name} {group} {role}")
+        changes = [f"{k}: {before.get(k) or '-'} → {v or '-'}" for k, v in (("full_name", full_name.strip()), ("employee_id", employee_id.strip()), ("group", group), ("role", role))
+                   if str(before.get(k) or "") != str(v or "")]
+        log(request, "user_changed", "; ".join(changes) or "no change", name=name)
         return RedirectResponse("/users", 303)
 
     @app.post("/users/{name}/password", response_class=HTMLResponse)
@@ -1208,14 +1272,14 @@ def create_app(settings=None, https=False):
         if problem:
             return users_page(request, error=knowledge.t(problem, n=MIN_PASSWORD))
         people.update(name, password=password)
-        log(request, "user_password", name)
+        log(request, "user_password", name=name)
         return users_page(request, message=knowledge.t("The password of {name} was reset. They choose a new one at the next sign-in.", name=name))
 
     @app.post("/users/{name}/delete")
     def user_delete(request: Request, name: str):
         existing_user(name)
         people.delete(name)
-        log(request, "user_deleted", name)
+        log(request, "user_deleted", name=name)
         return RedirectResponse("/users", 303)
 
     # ---- encryption

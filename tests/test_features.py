@@ -243,7 +243,7 @@ def test_activity_log_records_deletes_and_downloads(settings, samples):
         c.get(f"/export/{a.id}/requests.csv")
         c.post(f"/a/{a.id}/delete")
         page = c.get("/audit", params={"event": "delete"}).text
-    assert a.id in page
+    assert a.id in page and a.meta["filename"] in page
     assert {"login", "export", "delete"} <= {r["event"] for r in records.read_audit(settings)}
 
 

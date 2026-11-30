@@ -603,9 +603,13 @@ def purge(settings=None, now=None, tmp_root=Path("/tmp")):
             except OSError:
                 continue
     for d in old:
+        try:
+            name = open_analysis(d.name, settings).meta.get("filename")
+        except Exception:  # noqa: BLE001 - locked or damaged: the id alone is logged
+            name = None
         shutil.rmtree(d, ignore_errors=True)
         _seen.pop(d.name, None)
-        records.audit(settings, "expired", "server", d.name)
+        records.audit(settings, "expired", "server", f"not opened for {settings.ttl_days} days", target=d.name, name=name)
     records.trim_audit(settings)
     cutoff = now - STALE_TMP_S
     if settings.workdir.exists():
