@@ -1161,9 +1161,10 @@ def create_app(settings=None, https=False):
 
     @app.post("/ai", response_class=HTMLResponse)
     def ai_save(request: Request, tool: str = Form("opencode"), config: str = Form(""), model: str = Form("")):
-        problem = ai.problem(tool, config)
+        problem = ai.problem(tool, config, model)
         if problem:
-            return ai_page(request, error=knowledge.t(problem), text=config, tool=tool)
+            error = knowledge.t(problem[0], ids=problem[1]) if isinstance(problem, tuple) else knowledge.t(problem)
+            return ai_page(request, error=error, text=config, tool=tool)
         ai.save(settings, tool, config, model.strip())
         log(request, "ai_settings", f"tool: {tool}; model: {model}")
         return ai_page(request, message=knowledge.t("AI settings saved."))

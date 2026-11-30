@@ -37,8 +37,16 @@ def config_text(settings):
     return json.dumps(load(settings)["config"], indent=2)
 
 
-def problem(tool, text):
-    """The problem with new settings in plain words, or None."""
+PROVIDER_PROBLEM = "The model must start with a provider id that is defined in this configuration: {ids}."
+
+
+def problem(tool, text, model=""):
+    """The problem with new settings in plain words, or None, with the {ids} of PROVIDER_PROBLEM as a second value when that is it.
+
+    opencode reads the model as <provider-id>/<model-id>. When the configuration defines providers, the model's prefix must be one of
+    them, or no request reaches the model. Providers may also come from the OPENCODE_CONFIG file, so without a "provider" map
+    there is nothing to check against. The model chosen in the form wins, since save() writes it into the configuration.
+    """
     if tool not in TOOLS:
         return "Choose one of the listed AI tools."
     try:
@@ -49,6 +57,12 @@ def problem(tool, text):
         return "The configuration must be a JSON object, such as {\"model\": \"provider/model\"}."
     if "model" in value and not (isinstance(value["model"], str) and MODEL.fullmatch(value["model"])):
         return "The model must look like provider/model."
+    effective = (model or "").strip() or value.get("model") or ""
+    if effective and not MODEL.fullmatch(effective):
+        return "The model must look like provider/model."
+    providers = value.get("provider")
+    if effective and isinstance(providers, dict) and effective.split("/", 1)[0] not in providers:
+        return PROVIDER_PROBLEM, ", ".join(map(str, providers))
     return None
 
 

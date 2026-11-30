@@ -479,6 +479,13 @@ def test_ai_settings_check_their_input():
     assert ai.problem("opencode", "[1, 2]").startswith("The configuration must be a JSON object")
     assert ai.problem("opencode", '{"model": "sadece-model"}') == "The model must look like provider/model."
     assert ai.by_provider(["a/x", "b/y", "a/z"]) == [("a", ["a/x", "a/z"]), ("b", ["b/y"])]
+    # opencode reads the model as <provider-id>/<model-id>: with providers defined, the prefix must be one of them
+    corp = '{"provider": {"corp": {"npm": "@ai-sdk/openai-compatible"}}}'
+    assert ai.problem("opencode", corp, "corp/m") is None
+    assert ai.problem("opencode", corp, "other/m") == (ai.PROVIDER_PROBLEM, "corp")
+    assert ai.problem("opencode", '{"model": "corp/m", "provider": {"corp": {}}}', "other/m") == (ai.PROVIDER_PROBLEM, "corp")
+    assert ai.problem("opencode", '{"model": "other/m"}', "other/m") is None  # providers from the OPENCODE_CONFIG file
+    assert ai.problem("opencode", "{}", "no-slash") == "The model must look like provider/model."
 
 
 def test_ai_settings_are_managed_by_the_admin_and_kept_encrypted(site, tmp_path, monkeypatch):

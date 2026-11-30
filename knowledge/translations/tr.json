@@ -795,6 +795,7 @@
   "The configuration is not valid JSON.": "Yapılandırma geçerli bir JSON değil.",
   "The configuration must be a JSON object, such as {\"model\": \"provider/model\"}.": "Yapılandırma bir JSON nesnesi olmalı, örneğin {\"model\": \"provider/model\"}.",
   "The model must look like provider/model.": "Model provider/model biçiminde olmalı.",
+  "The model must start with a provider id that is defined in this configuration: {ids}.": "Model, bu yapılandırmada tanımlı bir sağlayıcı kimliğiyle başlamalı: {ids}.",
   "The models are those of the providers connected on this host. Connect one with: opencode auth login. A model chosen here is written to the \"model\" key.": "Modeller bu makinede bağlı olan sağlayıcılara aittir. Sağlayıcı bağlamak için: opencode auth login. Burada seçilen model \"model\" anahtarına yazılır.",
   "opencode is not installed on this host. Install it with: npm install -g opencode-ai": "opencode bu makinede kurulu değil. Kurmak için: npm install -g opencode-ai",
   "opencode {version} is installed.": "opencode {version} kurulu.",

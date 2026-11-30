@@ -1160,6 +1160,7 @@
   "The configuration is not valid JSON.": "Die Konfiguration ist kein gültiges JSON.",
   "The configuration must be a JSON object, such as {\"model\": \"provider/model\"}.": "Die Konfiguration muss ein JSON-Objekt sein, etwa {\"model\": \"provider/model\"}.",
   "The model must look like provider/model.": "Das Modell muss die Form provider/model haben.",
+  "The model must start with a provider id that is defined in this configuration: {ids}.": "Das Modell muss mit einer Anbieter-ID beginnen, die in dieser Konfiguration definiert ist: {ids}.",
   "The models are those of the providers connected on this host. Connect one with: opencode auth login. A model chosen here is written to the \"model\" key.": "Die Modelle stammen von den auf diesem Host verbundenen Anbietern. Einen Anbieter verbinden Sie mit: opencode auth login. Ein hier gewähltes Modell wird in den Schlüssel \"model\" geschrieben.",
   "opencode is not installed on this host. Install it with: npm install -g opencode-ai": "opencode ist auf diesem Host nicht installiert. Installation mit: npm install -g opencode-ai",
   "opencode {version} is installed.": "opencode {version} ist installiert.",

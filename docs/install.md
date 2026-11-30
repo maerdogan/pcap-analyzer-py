@@ -160,4 +160,5 @@ With a self-signed certificate, add `--cafile cert.pem`. On a server with only `
 | `PCAP_ANALYZER_LANGUAGE` | `tr` | Default language: `tr`, `en`, `de` or `es`. Each user can choose another in the app |
 | `PCAP_ANALYZER_ANALYSIS_TIMEOUT_S` | `600` | Longest analysis in seconds, `0` for no limit |
 | `PCAP_ANALYZER_OPENCODE` | | Path of the opencode program for the AI settings (a preview until 1.0.0), when it is not on the PATH or in `~/.local/bin`. Everything else works without it. |
+| `OPENCODE_CONFIG` | | opencode's own setting: a shared opencode configuration file, such as one that defines the company's LLM provider. The configuration saved under Settings → AI wins where both set the same key. The model must start with a provider id defined in the configuration (`corp/<model>` for a provider named `corp`); saving checks this when the saved configuration has providers. |
 | `PCAP_ANALYZER_KNOWLEDGE` | | Path of another knowledge file, built with `tools/build_knowledge.py` |
