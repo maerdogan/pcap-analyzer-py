@@ -292,6 +292,8 @@
     setupCharts(root);
     setupUrlView(root);
     root.querySelectorAll("[data-submit]").forEach((el) => el.addEventListener("change", () => el.form.submit()));
+    // A form that removes much asks first; the question comes translated from the page.
+    root.querySelectorAll("form[data-confirm]").forEach((f) => f.addEventListener("submit", (e) => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
     // A most called flow fills the inspect filter with its two ends and runs it; other fields are cleared so the flow alone decides.
     root.querySelectorAll(".flow-pick").forEach((b) => b.addEventListener("click", () => {
       const form = document.getElementById("f");

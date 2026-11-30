@@ -143,6 +143,8 @@
   "Delayed ACK waits": "Wartezeiten durch Delayed ACK",
   "Delete": "Löschen",
   "Delete filter {name}": "Filter {name} löschen",
+  "Delete all": "Alle löschen",
+  "Delete all the captures you may delete? This cannot be undone.": "Alle Mitschnitte löschen, die Sie löschen dürfen? Das lässt sich nicht rückgängig machen.",
   "Delete {name}": "{name} löschen",
   "Destination IP": "Ziel-IP",
   "Destination port": "Zielport",

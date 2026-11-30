@@ -280,6 +280,18 @@ def test_only_the_uploader_or_an_admin_deletes(site, samples):
     assert site["admin"].post(f"/a/{aid}/delete").status_code == 303
 
 
+def test_delete_all_removes_only_what_the_user_may_delete(site, samples):
+    ann, abe, val = _user(site, "ann"), _user(site, "abe"), _user(site, "val")
+    mine = upload(ann, samples / "http_scenarios.pcap").rsplit("/", 1)[1]
+    theirs = upload(abe, samples / "backends.pcap").rsplit("/", 1)[1]
+    page = ann.get("/").text
+    assert 'action="/captures/delete" data-confirm=' in page and "/captures/delete" not in val.get("/").text
+    assert val.post("/captures/delete").status_code == 403
+    assert ann.post("/captures/delete").status_code == 303
+    assert ann.get(f"/a/{mine}").status_code == 404 and abe.get(f"/a/{theirs}").status_code == 200
+    assert site["admin"].post("/captures/delete").status_code == 303 and abe.get(f"/a/{theirs}").status_code == 404
+
+
 def test_users_and_groups_are_managed_by_the_admin(site):
     admin = site["admin"]
     page = admin.get("/users").text

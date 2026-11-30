@@ -79,6 +79,8 @@
   "Delayed ACK wait": "Gecikmeli ACK beklemesi",
   "Delete": "Sil",
   "Delete filter {name}": "{name} filtresini sil",
+  "Delete all": "Tümünü sil",
+  "Delete all the captures you may delete? This cannot be undone.": "Silebileceğiniz tüm capture'lar silinsin mi? Bu işlem geri alınamaz.",
   "Delete {name}": "{name} dosyasını sil",
   "Destination IP": "Hedef IP",
   "Destination port": "Hedef port",

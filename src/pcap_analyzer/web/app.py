@@ -616,6 +616,16 @@ def create_app(settings=None, https=False):
         engine.delete(aid, settings)
         return RedirectResponse("/", 303)
 
+    @app.post("/captures/delete")
+    def delete_all(request: Request):
+        """Deletes every capture on the list that the user may delete: an admin's are all of them, an analyst's those they uploaded."""
+        who = me(request)
+        if not who.can("analyst"):
+            _bad(knowledge.t("Only the one who uploaded it, or an admin, can delete this capture."), 403)
+        gone = [m["id"] for m in records.search(settings, visible(who), "") if who.may_delete(m) and engine.delete(m["id"], settings)]
+        log(request, "delete", f"all: {len(gone)}")
+        return RedirectResponse("/", 303)
+
     def tab_context(a, tab, who):
         with a.connect() as db:
             if tab == "overview":

@@ -5,7 +5,9 @@
 <header class="page-head"><div><h1>{{ _("Captures") }}</h1><p class="muted">{{ _("Upload a capture, or open one you analyzed earlier.") }}</p></div></header>
 <div class="columns">
   <section class="panel flush">
-    <div class="section-head"><h2>{{ _("Analyzed captures") }}</h2>{% if analyses %}<span class="hint">{{ _("Kept until nobody opened them for {n} days. You see the captures of your group.", n=ttl) }}</span>{% endif %}</div>
+    <div class="section-head"><h2>{{ _("Analyzed captures") }}</h2>{% if analyses %}<span class="hint">{{ _("Kept until nobody opened them for {n} days. You see the captures of your group.", n=ttl) }}</span>
+      {% set mine = namespace(any=false) %}{% for m in analyses %}{% if me().may_delete(m) %}{% set mine.any = true %}{% endif %}{% endfor %}
+      {% if me().can("analyst") and mine.any %}<form method="post" action="/captures/delete" data-confirm="{{ _("Delete all the captures you may delete? This cannot be undone.") }}"><input type="hidden" name="csrf_token" value="{{ form_token() }}"><button class="link danger">{{ _("Delete all") }}</button></form>{% endif %}{% endif %}</div>
     <form class="list-search" method="get" action="/" role="search"><input type="search" id="q" name="q" value="{{ search }}" aria-label="{{ _("Search files, cases, tags and notes") }}" placeholder="{{ _("Search files, cases, tags and notes") }}"></form>
     {% if analyses %}
     <ol class="captures">
