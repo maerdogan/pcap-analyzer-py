@@ -114,7 +114,9 @@ def test_network_policy_covers_the_app_and_is_applied():
 
 def test_image_is_pinned():
     text = (ROOT / "docker/Containerfile").read_text()
-    assert re.search(r"^FROM python:[\d.]+-slim@sha256:[0-9a-f]{64}$", text, re.M) and "-c requirements.lock" in text
+    froms = re.findall(r"^FROM (\S+)", text, re.M)
+    assert froms and all(re.fullmatch(r"cgr\.dev/chainguard/wolfi-base@sha256:[0-9a-f]{64}", f) for f in froms) and "-c requirements.lock" in text
+    assert "pip uninstall -y pip" in text  # pip's own copies of urllib3 and msgpack would ship known vulnerabilities
     assert all("==" in x for x in (ROOT / "requirements.lock").read_text().splitlines() if x and not x.startswith("#"))
 
 

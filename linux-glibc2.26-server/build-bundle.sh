@@ -41,6 +41,8 @@ for pkg in cryptography cffi; do
     --python-version 3.13 --implementation cp "$pkg==$ver" -d "$WORK/wheels"
 done
 "$OUT/python/bin/python3" -m pip install -q --no-warn-script-location --no-deps --force-reinstall "$WORK"/wheels/*.whl
+# pip is needed only to build the bundle; its own copies of urllib3, msgpack and setuptools would ship known vulnerabilities.
+"$OUT/python/bin/python3" -m pip uninstall -q -y pip
 # Refuse a bundle that would not start on old servers: nothing but DuckDB (swapped on glibc 2.17) may need more than glibc 2.17.
 too_new=$(find "$OUT/python/lib" -name '*.so*' ! -name '_duckdb*' -type f -exec sh -c '
   objdump -T "$1" 2>/dev/null | grep -o "GLIBC_2\.[0-9]*" | sort -t. -k2 -n | tail -1 | grep -qE "GLIBC_2\.(1[89]|[2-9][0-9])" && echo "$1"' _ {} \;)
@@ -49,7 +51,7 @@ too_new=$(find "$OUT/python/lib" -name '*.so*' ! -name '_duckdb*' -type f -exec 
 echo "Installing tshark..."
 T=$WORK/alpine
 mkdir "$T"
-"$OUT/python/bin/python3" "$HERE/fetch-tshark.py" "$ALPINE" "$T"
+"$OUT/python/bin/python3" "$HERE/fetch-tshark.py" "$ALPINE" "$T" | tee "$OUT/tshark/PACKAGES"  # the Alpine packages and versions, for vulnerability checks
 cp -a "$T/usr/bin/tshark" "$OUT/tshark/bin/tshark.real"
 find "$T" -maxdepth 3 -name '*.so*' -path '*/lib/*' \( -type f -o -type l \) -exec cp -a {} "$OUT/tshark/lib/" \;
 ln -sf ld-musl-x86_64.so.1 "$OUT/tshark/lib/libc.musl-x86_64.so.1"

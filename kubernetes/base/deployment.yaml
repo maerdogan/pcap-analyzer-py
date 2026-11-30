@@ -19,12 +19,13 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        runAsGroup: 10001
         fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: pcap-analyzer
-          image: registry.example.internal/pcap-analyzer:0.7.6 # your internal registry
+          image: registry.example.internal/pcap-analyzer:0.9.0 # your internal registry
           ports:
             - containerPort: 8000
           env:

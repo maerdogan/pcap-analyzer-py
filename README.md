@@ -31,8 +31,11 @@ Upload a PCAP and see where the time went: connection setup, network delay, serv
 - Limits per URL, a baseline capture, trends across captures, case notes and an activity log
 - Users with roles and groups, local or LDAP sign-in, and every file in the data folder encrypted ([Security](#security))
 - REST API with tokens ([docs/api.md](docs/api.md)), and `pcap-analyzer check` for CI
+- AI tool settings (opencode) with privacy masking, as a preview until 1.0.0
 
-See the [usage guide](docs/usage.md).
+Every feature is listed in [docs/features.md](docs/features.md) (version 0.9.0). See the [usage guide](docs/usage.md) for a walk through one case.
+
+The same application also comes as a Java WAR for Tomcat, Docker and Kubernetes: [pcap-analyzer-java-war](https://github.com/maerdogan/pcap-analyzer-java-war).
 
 > **Status: early release.** Tested with synthetic captures on tshark 4.4 and 4.6, with real Linux traffic in a network namespace lab (`tools/lab.py`), with captures from a Kubernetes node, a pod and an NGINX Ingress pod, and with production captures from a Linux server, a `tcpdump -i any` host and both sides of a load balancer, compared with tshark and the client's own timings. Read in parts, all of these captures give the same results as in one pass, and a generated 1 GB capture was analyzed in under 3 minutes. Compose, systemd and the Linux folder are installed and walked through from start to finish by `tools/check_install.sh`. VXLAN and Geneve are tested with kernel tunnels in the lab, not yet on a multi-node cluster.
 
@@ -52,13 +55,14 @@ pcap-analyzer analyze capture.pcap --keylog keys.log --host 10.0.0.5 --port 8080
 pcap-analyzer inspect ANALYSIS_ID --src 10.0.0.5 --dst 10.0.0.9 --port 8080
 ```
 
-Each environment has its own folder. See [docs/install.md](docs/install.md) for install steps and settings, and [Releases](https://github.com/maerdogan/ai-pcap-analyzer-py-fastapi-htmx/releases) for ready images.
+Each environment has its own folder. See [docs/install.md](docs/install.md) for install steps and settings, and [Releases](https://github.com/maerdogan/pcap-analyzer-py/releases) for ready images.
 
 | Folder | Environment |
 |---|---|
 | [kubernetes](kubernetes) | Kubernetes manifests |
 | [docker](docker) | Docker or Podman, also the image for Kubernetes |
 | [linux-glibc2.26-server](linux-glibc2.26-server/README.md) | Linux with glibc 2.26 or newer, without sudo, Docker or internet |
+| [linux-glibc2.17-server](linux-glibc2.17-server/README.md) | CentOS 7 and other hosts with glibc 2.17 |
 
 ## Development
 
@@ -120,7 +124,7 @@ flowchart TD
 | Secure wiping | Expired results are removed every hour while the server runs, and you can delete them yourself, but neither wipes the disk. | Rely on encrypted storage for safe disposal. |
 | A sandbox for tshark | tshark parses untrusted files and shares the app's permissions and data. A flaw in tshark would expose everything the app can read. | Run it in a non-root container, update tshark often, and analyze only captures from sources you trust. |
 | Resource limits in the Linux folder | Compose, systemd and Kubernetes limit CPU and memory, but `linux-glibc2.26-server` has no root to set them, so a large analysis can take the whole server. | Keep `PCAP_ANALYZER_MAX_JOBS` low, or run it on a server with room to spare. |
-| Pinned and signed releases | Python dependencies and the base image are not pinned. There are no signed images or vulnerability scans, and bundled JavaScript does not update itself. | Build your own image, scan it, and rebuild it regularly. |
+| Pinned and signed releases | Python dependencies (`requirements.lock`) and the base image (by digest) are pinned, and released images carry a signed record of how they were built. The dependency audit in CI only warns, the image is not scanned for you, and bundled JavaScript does not update itself. | Scan the image in your own registry, and rebuild it regularly. |
 
 ### Users, roles and groups
 

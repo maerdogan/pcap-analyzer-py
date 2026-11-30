@@ -1,5 +1,5 @@
 image:
-  repository: ghcr.io/maerdogan/ai-pcap-analyzer-py-fastapi-htmx
+  repository: ghcr.io/maerdogan/pcap-analyzer-py
   tag: "" # the chart's appVersion when empty
   pullPolicy: IfNotPresent
 

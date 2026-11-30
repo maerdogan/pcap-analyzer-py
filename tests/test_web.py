@@ -288,6 +288,15 @@ def test_plain_http_sends_no_hsts(anon):
     assert "strict-transport-security" not in anon.get("/login").headers
 
 
+def test_every_answer_limits_what_browsers_may_do(anon):
+    for r in (anon.get("/login"), anon.get("/static/app.css"), anon.get("/no-such-page")):
+        h = r.headers
+        assert h["x-frame-options"] == "DENY" and h["x-content-type-options"] == "nosniff" and "frame-ancestors 'none'" in h["content-security-policy"]
+        assert h["cross-origin-opener-policy"] == h["cross-origin-resource-policy"] == "same-origin"
+        assert h["cross-origin-embedder-policy"] == "require-corp" and h["x-permitted-cross-domain-policies"] == "none"
+        assert "camera=()" in h["permissions-policy"] and h["referrer-policy"] == "no-referrer"
+
+
 def test_upload_and_all_views(client, samples):
     home = upload(client, samples / "http_scenarios.pcap")
     assert home.startswith("/a/")

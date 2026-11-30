@@ -56,6 +56,15 @@ API_PREFIX = "/api/v1/"
 API_SECTIONS = ("overview", "urls", "connections", "hosts", "issues", "slowest")
 CSP = ("default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; "
        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+# what a browser may embed, send on and share with other sites; the app loads nothing from elsewhere
+SAFETY_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Embedder-Policy": "require-corp",
+    "X-Permitted-Cross-Domain-Policies": "none",
+}
 
 
 def seconds(v):
@@ -211,7 +220,7 @@ def create_app(settings=None, https=False):
     people = Users(settings, settings.admin_user)
     auth = Auth(settings.admin_user, settings.admin_password, settings.admin_password_hash, settings.workdir / ".admin-password.json", vault=keys, users=people)
     jobs = Jobs(settings)
-    safety_headers = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}
+    safety_headers = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", **SAFETY_HEADERS}
     if https:
         safety_headers["Strict-Transport-Security"] = f"max-age={settings.hsts_s}"
 

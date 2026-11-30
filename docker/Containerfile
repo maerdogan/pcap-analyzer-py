@@ -1,18 +1,24 @@
-FROM python:3.13-slim@sha256:2d44738ebf4ce5f63b9d9ea871e9c7cfdc0426f7b0c97cac915fd88ded1d86bb
-
-RUN echo "wireshark-common wireshark-common/install-setuid boolean false" | debconf-set-selections \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends tshark \
-    && rm -rf /var/lib/apt/lists/*
-
+# Wolfi: a glibc distribution whose packages are rebuilt as soon as a fix is out, so the image carries no known vulnerabilities.
+# Built in two steps: the app and its pinned packages go into a virtual environment, then only that and Python and tshark are kept.
+# The final image has no pip and no build tools.
+FROM cgr.dev/chainguard/wolfi-base@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7 AS build
+RUN apk add --no-cache python-3.13 py3.13-pip
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE requirements.lock ./
 COPY src ./src
-RUN pip install --no-cache-dir -c requirements.lock . && rm -rf /app/src
+RUN python3.13 -m venv /opt/pcap-analyzer \
+    && /opt/pcap-analyzer/bin/pip install --no-cache-dir -c requirements.lock . \
+    && /opt/pcap-analyzer/bin/pip uninstall -y pip \
+    && find /opt/pcap-analyzer -name __pycache__ -prune -exec rm -rf {} +
 
-RUN useradd --uid 10001 --create-home --home-dir /home/analyzer analyzer && mkdir /data && chown analyzer /data
-ENV PCAP_ANALYZER_WORKDIR=/data HOME=/tmp
-USER 10001
+FROM cgr.dev/chainguard/wolfi-base@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7
+RUN apk add --no-cache python-3.13 tshark-4.4 \
+    && adduser -D -u 10001 -h /home/analyzer analyzer \
+    && mkdir /data && chown analyzer /data \
+    && rm -rf /var/cache/apk
+COPY --from=build /opt/pcap-analyzer /opt/pcap-analyzer
+ENV PATH=/opt/pcap-analyzer/bin:$PATH PCAP_ANALYZER_WORKDIR=/data HOME=/tmp
+USER 10001:10001
 EXPOSE 8000
 VOLUME /data
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz')"

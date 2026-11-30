@@ -1,0 +1,3 @@
+# KSV-0125 (images from a trusted registry): the image comes from your own registry, which these files cannot know.
+# Set image.repository in the Helm chart, or the image in kubernetes/base, to your trusted registry.
+KSV-0125
