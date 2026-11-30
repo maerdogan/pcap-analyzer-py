@@ -13,6 +13,7 @@ What the application does is listed in [docs/features.md](docs/features.md). The
 - NetScaler traces, several TLS key logs, HTTP/2 flow control, stream resets and GOAWAY, PROXY protocol, the original client from forwarded headers, Envoy's upstream time, health checks and retries, mutual TLS and certificate chains.
 - Compare at two points with clock drift taken out.
 - Inspect traffic: each URL over time, the most called flows and the slowest requests filtered by text, status and duration.
+- Delete all on the captures list removes every capture the user may delete, after asking to confirm.
 - Settings → AI for the AI tool and its model, with privacy masking and follow-up questions; the AI analysis is a preview until 1.0.0.
 
 ### Changed
