@@ -35,7 +35,7 @@ Upload a PCAP and see where the time went: connection setup, network delay, serv
 
 Every feature is listed in [docs/features.md](docs/features.md) (version 0.9.0). See the [usage guide](docs/usage.md) for a walk through one case.
 
-The same application also comes as a Java WAR for Tomcat, Docker and Kubernetes: [pcap-analyzer-java-war](https://github.com/maerdogan/pcap-analyzer-java-war).
+The same application also comes as a Java WAR for Tomcat, Docker and Kubernetes: [tcpdump-ai-analyzer-java-war](https://github.com/maerdogan/tcpdump-ai-analyzer-java-war).
 
 > **Status: early release.** Tested with synthetic captures on tshark 4.4 and 4.6, with real Linux traffic in a network namespace lab (`tools/lab.py`), with captures from a Kubernetes node, a pod and an NGINX Ingress pod, and with production captures from a Linux server, a `tcpdump -i any` host and both sides of a load balancer, compared with tshark and the client's own timings. Read in parts, all of these captures give the same results as in one pass, and a generated 1 GB capture was analyzed in under 3 minutes. Compose, systemd and the Linux folder are installed and walked through from start to finish by `tools/check_install.sh`. VXLAN and Geneve are tested with kernel tunnels in the lab, not yet on a multi-node cluster.
 
@@ -55,7 +55,7 @@ pcap-analyzer analyze capture.pcap --keylog keys.log --host 10.0.0.5 --port 8080
 pcap-analyzer inspect ANALYSIS_ID --src 10.0.0.5 --dst 10.0.0.9 --port 8080
 ```
 
-Each environment has its own folder. See [docs/install.md](docs/install.md) for install steps and settings, and [Releases](https://github.com/maerdogan/pcap-analyzer-py/releases) for ready images.
+Each environment has its own folder. See [docs/install.md](docs/install.md) for install steps and settings, and [Releases](https://github.com/maerdogan/tcpdump-ai-analyzer-python/releases) for ready images.
 
 | Folder | Environment |
 |---|---|

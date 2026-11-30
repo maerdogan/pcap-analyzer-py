@@ -26,7 +26,7 @@ What the application does is listed in [docs/features.md](docs/features.md). The
 
 ### Changed
 
-- The project has two repositories: this one for the Python edition, with its Docker, Kubernetes and Linux installs, and [pcap-analyzer-java-war](https://github.com/maerdogan/pcap-analyzer-java-war) for the Java edition. The separate Linux, Docker and Kubernetes repositories are no longer kept, and the heap dump analyzer lives on as an application of its own.
+- The project has two repositories: this one for the Python edition, with its Docker, Kubernetes and Linux installs, and [tcpdump-ai-analyzer-java-war](https://github.com/maerdogan/tcpdump-ai-analyzer-java-war) for the Java edition. The separate Linux, Docker and Kubernetes repositories are no longer kept, and the heap dump analyzer lives on as an application of its own.
 - A new look with the PCAP Analyzer logo, a dark side menu and explanations laid out over the page.
 - Display filters are picked from a list of presets rather than typed.
 - Passwords need at least 12 characters, and the first sign-in is admin / admin followed by the master key.

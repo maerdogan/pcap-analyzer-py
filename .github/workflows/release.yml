@@ -25,7 +25,7 @@ jobs:
       id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
-      IMAGE: ghcr.io/${{ github.repository }}
+      IMAGE: ghcr.io/maerdogan/pcap-analyzer-py  # the image keeps its name after the repository was renamed
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

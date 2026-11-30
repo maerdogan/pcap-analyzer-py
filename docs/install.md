@@ -8,7 +8,7 @@ Everything below works without internet on the target host once the files are co
 
 ## Docker or Podman
 
-Each [release](https://github.com/maerdogan/pcap-analyzer-py/releases) has the image on GitHub Container Registry, and the same image as a file for hosts without internet. Take it one of these ways.
+Each [release](https://github.com/maerdogan/tcpdump-ai-analyzer-python/releases) has the image on GitHub Container Registry, and the same image as a file for hosts without internet. Take it one of these ways.
 
 From the registry:
 
