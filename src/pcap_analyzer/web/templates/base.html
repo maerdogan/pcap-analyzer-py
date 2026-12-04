@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
   <title>{% block title %}pcap-analyzer{% endblock %}</title>
-  <link rel="icon" href="/static/brand/favicon.png" type="image/png">
+  <link rel="icon" href="/static/brand/logo.svg?v={{ assets }}" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/ag-grid.min.css">
   <link rel="stylesheet" href="/static/vendor/ag-theme-quartz.min.css">
   <link rel="stylesheet" href="/static/app.css?v={{ assets }}">
@@ -22,7 +22,7 @@
   {% set who = me() %}
   <header class="top">
     <div class="bar">
-      <a class="brand" href="/"><span class="logo">{{ ui.icon("pulse") }}</span><span class="name">TCPDump Analyzer</span></a>
+      <a class="brand" href="/"><img class="logo" src="/static/brand/logo.svg?v={{ assets }}" alt="" width="44" height="44"><span class="name"><span class="n1">TCPDump</span><span class="n2">Analyzer</span></span></a>
       <span class="htag">{{ _("HTTP · NETWORK") }}</span>
       <nav class="mainnav" aria-label="{{ _("Main") }}">
         <a href="/" {% if section == "captures" %}aria-current="page"{% endif %}>{{ ui.icon("captures") }}<span>{{ _("Captures") }}</span></a>
