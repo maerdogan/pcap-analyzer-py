@@ -192,6 +192,7 @@
   "Give the filter a name.": "Geben Sie dem Filter einen Namen.",
   "Go to your captures": "Zu Ihren Captures",
   "HTTP 502, 503 or 504: a proxy got no good answer from the service behind it.": "HTTP 502, 503 oder 504: Ein Proxy hat vom Dienst dahinter keine gute Antwort erhalten.",
+  "HTTP · NETWORK": "HTTP · NETZWERK",
   "HTTP version": "HTTP-Version",
   "HTTP {status} came from a proxy or gateway after {wait:time}, so look at the service behind it.": "HTTP {status} kam nach {wait:time} von einem Proxy oder Gateway. Prüfen Sie den Dienst dahinter.",
   "HTTP {status} came from close to the capture point after {wait:time}. If a proxy or sidecar runs there, look at the service behind it.": "HTTP {status} kam nach {wait:time} aus der Nähe des Capture-Punkts. Läuft dort ein Proxy oder Sidecar, prüfen Sie den Dienst dahinter.",

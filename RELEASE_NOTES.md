@@ -9,6 +9,7 @@ What the application does is listed in [docs/features.md](docs/features.md). The
 - The activity log says who did what, on what, from where, when and how it ended: user, role and group, address, browser, method and path, the capture's file name or the user, group or setting changed, and done, refused or failed. Opened and compared captures, API reads, finished analyses and refused requests are logged too.
 - The Activity log page filters by user, event, outcome and text and downloads the lines as CSV. `PCAP_ANALYZER_AUDIT_STDOUT=1` prints each line as JSON for a log collector.
 - Settings → AI refuses a model whose provider is not defined in the configuration and names the providers that are; opencode cannot use such a model and no request reaches it. `OPENCODE_CONFIG` is described in the install guide.
+- The interface has the Heap Analyzer's look: the dark side menu is replaced by a light top bar, the views of a capture are tabs under it, and Settings and the signed-in user are drop-down menus. The recent captures stay on the Captures page.
 
 ## 0.9.0 (2026-11-30)
 

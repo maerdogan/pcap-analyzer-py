@@ -17,64 +17,52 @@
 </head>
 <body class="app" data-words='{{ js_words() | tojson }}' hx-headers='{"X-CSRF-Token": "{{ form_token() }}"}'>
   <a class="skip" href="#main">{{ _("Skip to content") }}</a>
+  {% if false %}{% block capture_nav %}{% endblock %}{% endif %}{# filled by capture pages, shown in the header #}
   {% set capture_views = self.capture_nav() %}
-  {% set recent = recent_captures() %}
-  <aside class="side" id="side">
-    <a class="side-brand" href="/" aria-label="pcap-analyzer">
-      <img src="/static/brand/logo-on-dark.png" alt="" width="196" height="45">
-    </a>
-    <div class="side-scroll">
-      <nav class="side-group" aria-label="{{ _("Main") }}">
-        <p class="side-label" aria-hidden="true">{{ _("Main") }}</p>
+  {% set who = me() %}
+  <header class="top">
+    <div class="bar">
+      <a class="brand" href="/"><span class="logo">{{ ui.icon("pulse") }}</span><span class="name">TCPDump Analyzer</span></a>
+      <span class="htag">{{ _("HTTP · NETWORK") }}</span>
+      <nav class="mainnav" aria-label="{{ _("Main") }}">
         <a href="/" {% if section == "captures" %}aria-current="page"{% endif %}>{{ ui.icon("captures") }}<span>{{ _("Captures") }}</span></a>
         <a href="/compare" {% if section == "compare" %}aria-current="page"{% endif %}>{{ ui.icon("compare") }}<span>{{ _("Compare") }}</span></a>
         <a href="/trend" {% if section == "trend" %}aria-current="page"{% endif %}>{{ ui.icon("trend") }}<span>{{ _("Trend") }}</span></a>
         <a href="/capture-guide" {% if section == "guide" %}aria-current="page"{% endif %}>{{ ui.icon("guide") }}<span>{{ _("Capture guide") }}</span></a>
-        {% set who = me() %}
-        <details class="side-sub" {% if section in ("preferences", "users", "security", "ai", "password", "audit") %}open{% endif %}>
-          <summary>{{ ui.icon("preferences") }}<span>{{ _("Settings") }}</span></summary>
-          {% if who and who.can("admin") %}
-          <a href="/preferences" {% if section == "preferences" %}aria-current="page"{% endif %}><span>{{ _("Preferences") }}</span></a>
-          <a href="/users" {% if section == "users" %}aria-current="page"{% endif %}><span>{{ _("Users") }}</span></a>
-          <a href="/security" {% if section == "security" %}aria-current="page"{% endif %}><span>{{ _("Encryption") }}</span></a>
-          <a href="/ai" {% if section == "ai" %}aria-current="page"{% endif %}><span>{{ _("AI") }}</span></a>
-          {% endif %}
-          <a href="/password" {% if section == "password" %}aria-current="page"{% endif %}><span>{{ _("Password") }}</span></a>
-          {% if who and who.can("admin") %}
-          <a href="/audit" {% if section == "audit" %}aria-current="page"{% endif %}><span>{{ _("Activity log") }}</span></a>
-          {% endif %}
+        <details class="drop-menu" data-drop>
+          <summary {% if section in ("preferences", "users", "security", "ai", "password", "audit") %}aria-current="page"{% endif %}>{{ ui.icon("preferences") }}<span>{{ _("Settings") }}</span></summary>
+          <div class="drop-body">
+            {% if who and who.can("admin") %}
+            <a href="/preferences" {% if section == "preferences" %}aria-current="page"{% endif %}>{{ _("Preferences") }}</a>
+            <a href="/users" {% if section == "users" %}aria-current="page"{% endif %}>{{ _("Users") }}</a>
+            <a href="/security" {% if section == "security" %}aria-current="page"{% endif %}>{{ _("Encryption") }}</a>
+            <a href="/ai" {% if section == "ai" %}aria-current="page"{% endif %}>{{ _("AI") }}</a>
+            <a href="/audit" {% if section == "audit" %}aria-current="page"{% endif %}>{{ _("Activity log") }}</a>
+            {% endif %}
+            <a href="/password" {% if section == "password" %}aria-current="page"{% endif %}>{{ _("Password") }}</a>
+          </div>
         </details>
       </nav>
-      {% block capture_nav %}{% endblock %}
-      {% if recent %}
-      <nav class="ticker" aria-label="{{ _("Recent captures") }}">
-        <p class="side-label ticker-name" aria-hidden="true">{{ _("Recent captures") }}</p>
-        <ol>
-          {% for r in recent %}
-          <li><a href="/a/{{ r.id }}" title="{{ r.filename }}" {% if a and a.id == r.id %}aria-current="true"{% endif %}><b>{{ r.filename }}</b><span><time>{{ r.created | clock }}</time> · {{ _("{n} requests", n=r.transactions) }}</span></a></li>
-          {% endfor %}
-        </ol>
-      </nav>
+      {% if who %}
+      <details class="drop-menu user-menu" data-drop>
+        <summary title="{{ who.full_name or who.name }}">{{ ui.icon("user") }}<span>{{ who.name }}</span></summary>
+        <div class="drop-body">
+          <p class="drop-who"><b>{{ who.full_name or who.name }}</b><small>{{ role_labels()[who.role] }}</small></p>
+          {{ ui.language_form(request) }}
+          <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ form_token() }}"><button class="ghost">{{ ui.icon("logout") }}<span>{{ _("Sign out") }}</span></button></form>
+          <p class="drop-foot">{{ _("Version {n}", n=version) }}</p>
+        </div>
+      </details>
       {% endif %}
     </div>
-    <p class="side-foot">{{ _("Version {n}", n=version) }}</p>
-  </aside>
-  <div class="scrim" data-nav-close hidden></div>
-  <div class="shell">
-    <header class="top">
-      <button type="button" class="icon-button nav-toggle" aria-controls="side" aria-expanded="false" data-nav-toggle>{{ ui.icon("menu") }}<span class="sr">{{ _("Menu") }}</span></button>
-      {% if capture_views | trim and a %}{{ ui.capsearch(a) }}{% endif %}
-      <div class="top-end">
-        {% if me() %}<span class="who" title="{{ me().full_name or me().name }}">{{ me().name }} · {{ role_labels()[me().role] }}</span>{% endif %}
-        {{ ui.language_form(request) }}
-        <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ form_token() }}"><button class="ghost">{{ ui.icon("logout") }}<span>{{ _("Sign out") }}</span></button></form>
-      </div>
-    </header>
+    {% if capture_views | trim %}
+    <div class="subbar"><div class="bar">{{ capture_views }}{% if a %}{{ ui.capsearch(a) }}{% endif %}</div></div>
+    {% endif %}
+  </header>
     <main class="page" id="main">
       {% set changed = file_alerts() %}
       {% if changed and section != "security" %}<p class="warn" role="alert"><b>{{ _("{n} files were changed by hand in the data folder.", n=changed | length) }}</b> <a href="/security">{{ _("See which") }}</a></p>{% endif %}
       {% block main %}{% endblock %}
     </main>
-  </div>
 </body>
 </html>
