@@ -6,6 +6,8 @@ What the application does is listed in [docs/features.md](docs/features.md). The
 
 ### Changed
 
+- Trend finds one address such as `/api/item/87` as well as a URL shape such as `/api/item/{id}`. Choosing a capture lists that URL's requests in it, slowest first, and the links open Inspect filtered to the URL.
+- A URL filter that is a URL shape or one whole address of the capture matches only it, so `/api/item/8` no longer lists `/api/item/80`; other text still matches any address that contains it.
 - The activity log says who did what, on what, from where, when and how it ended: user, role and group, address, browser, method and path, the capture's file name or the user, group or setting changed, and done, refused or failed. Opened and compared captures, API reads, finished analyses and refused requests are logged too.
 - The Activity log page filters by user, event, outcome and text and downloads the lines as CSV. `PCAP_ANALYZER_AUDIT_STDOUT=1` prints each line as JSON for a log collector.
 - Settings → AI refuses a model whose provider is not defined in the configuration and names the providers that are; opencode cannot use such a model and no request reaches it. `OPENCODE_CONFIG` is described in the install guide.

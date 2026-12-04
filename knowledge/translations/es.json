@@ -1239,5 +1239,11 @@
   "System": "Sistema",
   "Who did what, on which capture, user or setting, from which address and when, and whether it was done or refused. Each line is kept encrypted.": "Quién hizo qué, sobre qué captura, usuario o ajuste, desde qué dirección y cuándo, y si se hizo o se rechazó. Cada línea se guarda cifrada.",
   "The capture belongs to another group.": "La captura pertenece a otro grupo.",
-  "The job belongs to another group.": "El trabajo pertenece a otro grupo."
+  "The job belongs to another group.": "El trabajo pertenece a otro grupo.",
+  "Open the analysis": "Abrir el análisis",
+  "Requests of {url} in {file}": "Solicitudes a {url} en {file}",
+  "Show requests": "Mostrar solicitudes",
+  "The slowest {n} are listed.": "Se muestran las {n} más lentas.",
+  "This capture has no request to this URL.": "Esta captura no tiene solicitudes a esta URL.",
+  "All captures": "Todas las capturas"
 }

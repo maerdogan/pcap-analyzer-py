@@ -81,6 +81,9 @@ SAFETY_HEADERS = {
 }
 
 
+TREND_REQUESTS = 200  # requests of one URL listed from one capture
+
+
 def seconds(v):
     if v is None:
         return "–"
@@ -829,9 +832,16 @@ def create_app(settings=None, https=False):
         return page(request, "compare.html", **ctx)
 
     @app.get("/trend", response_class=HTMLResponse)
-    def trend_page(request: Request, url: str = ""):
+    def trend_page(request: Request, url: str = "", aid: str = ""):
         analyses = [engine.open_analysis(m["id"], settings) for m in visible(me(request))]
-        return page(request, "trend.html", section="trend", url=url, names=reports.url_names(analyses), rows=reports.trend(analyses, url) if url else [])
+        picked = next((a for a in analyses if a.id == aid), None)
+        found = None
+        if url and picked:
+            with picked.connect() as db:
+                matched = reports.one(db, f"SELECT count(*) AS n FROM http_transactions WHERE {reports.url_match()}", [url, url])["n"]
+                found = dict(a=picked, matched=matched, rows=reports.slowest(db, reports.url_match("t."), [url, url], limit=TREND_REQUESTS))
+        return page(request, "trend.html", section="trend", url=url, aid=picked.id if picked else "", analyses=analyses, found=found,
+                    names=reports.url_names(analyses), rows=reports.trend(analyses, url) if url else [])
 
     def preferences(request, **extra):
         limits = records.thresholds(settings)

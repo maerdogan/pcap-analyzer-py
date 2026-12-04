@@ -6,13 +6,28 @@
   <form method="get" action="/trend" class="inline">
     <label>URL <input id="url" name="url" list="urls" value="{{ url }}" placeholder="/api/orders/{id}"></label>
     <datalist id="urls">{% for n in names %}<option>{{ n }}</option>{% endfor %}</datalist>
+    <label>{{ _("Capture") }} <select name="aid">
+      <option value="">{{ _("All captures") }}</option>
+      {% for x in analyses %}<option value="{{ x.id }}" {% if x.id == aid %}selected{% endif %}>{{ x.meta.filename }}</option>{% endfor %}
+    </select></label>
     <button class="primary">{{ _("Show trend") }}</button>
   </form>
 </section>
 {% if rows %}
 <section class="panel flush"><div class="table-wrap"><table>
-  <thead><tr><th>{{ _("Captured") }}</th><th>{{ _("File") }}</th><th class="num">{{ _("Requests") }}</th><th class="num">{{ _("Failed") }}</th><th class="num">{{ _("Median") }}</th><th class="num">{{ _("95th percentile") }}</th></tr></thead>
-  <tbody>{% for r in rows %}<tr><td>{{ r.when | when }}</td><td><a href="/a/{{ r.id }}">{{ r.filename }}</a></td><td class="num">{{ r.requests }}</td><td class="num">{{ r.failed }}</td><td class="num">{{ r.p50_total | seconds }}</td><td class="num">{{ r.p95_total | seconds }}</td></tr>{% endfor %}</tbody>
+  <thead><tr><th>{{ _("Captured") }}</th><th>{{ _("File") }}</th><th class="num">{{ _("Requests") }}</th><th class="num">{{ _("Failed") }}</th><th class="num">{{ _("Median") }}</th><th class="num">{{ _("95th percentile") }}</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr {% if r.id == aid %}class="picked" aria-current="true"{% endif %}><td>{{ r.when | when }}</td><td><a href="/a/{{ r.id }}/inspect?url={{ url | urlencode }}#slowest">{{ r.filename }}</a></td><td class="num">{{ r.requests }}</td><td class="num">{{ r.failed }}</td><td class="num">{{ r.p50_total | seconds }}</td><td class="num">{{ r.p95_total | seconds }}</td>
+    <td><a href="/trend?url={{ url | urlencode }}&amp;aid={{ r.id }}#requests">{{ _("Show requests") }}</a></td></tr>{% endfor %}</tbody>
 </table></div></section>
-{% elif url %}<p class="empty">{{ _("No saved analysis has this URL.") }}</p>{% endif %}
+{% elif url and not found %}<p class="empty">{{ _("No saved analysis has this URL.") }}</p>{% endif %}
+{% if found %}
+<section class="panel flush" id="requests">
+  <h2 class="pad">{{ _("Requests of {url} in {file}", url=url, file=found.a.meta.filename) }}</h2>
+  {% if found.rows %}
+  <p class="hint pad">{{ _("{n} requests match.", n=found.matched) }}{% if found.matched > found.rows | length %} {{ _("The slowest {n} are listed.", n=found.rows | length) }}{% endif %}
+    <a href="/a/{{ found.a.id }}/inspect?url={{ url | urlencode }}#slowest">{{ _("Open the analysis") }}</a></p>
+  {{ ui.waterfall(found.rows, found.a) }}
+  {% else %}<p class="empty pad">{{ _("This capture has no request to this URL.") }}</p>{% endif %}
+</section>
+{% endif %}
 {% endblock %}

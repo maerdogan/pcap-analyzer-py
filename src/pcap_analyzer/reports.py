@@ -249,8 +249,10 @@ def txn_where(f):
         sql.append("t.req_start <= ?")
         params.append(f.end)
     if f.url:
-        sql.append("contains(lower(coalesce(t.uri, '')), lower(?))")
-        params.append(f.url)
+        # A URL shape or one whole address of the capture matches only itself; other text matches any address that contains it
+        sql.append(f"""CASE WHEN EXISTS (SELECT 1 FROM http_transactions x WHERE {url_match('x.')}) THEN {url_match('t.')}
+            ELSE contains(lower(coalesce(t.uri, '')), lower(?)) END""")
+        params += [f.url] * 5
     if f.min_size is not None:
         if f.size_of not in SIZE_SQL:
             raise ValueError(f"unknown size type: {f.size_of}")
@@ -609,12 +611,17 @@ def drift(db, base):
     return found
 
 
+# A URL shape such as /api/item/{id}, or one address such as /api/item/87 (its query string left out)
+def url_match(t=""):
+    return f"({t}url_template = ? OR split_part({t}uri, '?', 1) = ?)"
+
+
 def trend(analyses, url):
-    """One URL shape across saved analyses, oldest first."""
+    """One URL across saved analyses, oldest first."""
     out = []
     for a in sorted(analyses, key=lambda x: x.meta.get("capture_start") or x.meta["created"]):
         with a.connect() as db:
-            got = one(db, f"SELECT {TIME_STATS} FROM http_transactions WHERE url_template = ?", [url])
+            got = one(db, f"SELECT {TIME_STATS} FROM http_transactions WHERE {url_match()}", [url, url])
         if got["requests"]:
             out.append(dict(got, id=a.id, filename=a.meta["filename"], when=a.meta.get("capture_start") or a.meta["created"]))
     return out

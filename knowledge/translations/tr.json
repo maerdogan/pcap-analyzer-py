@@ -874,5 +874,11 @@
   "System": "Sistem",
   "Who did what, on which capture, user or setting, from which address and when, and whether it was done or refused. Each line is kept encrypted.": "Kim, ne zaman, hangi adresten, hangi capture, kullanıcı ya da ayar üzerinde ne yaptı ve işlem yapıldı mı yoksa reddedildi mi. Her satır şifreli saklanır.",
   "The capture belongs to another group.": "Capture başka bir gruba ait.",
-  "The job belongs to another group.": "İş başka bir gruba ait."
+  "The job belongs to another group.": "İş başka bir gruba ait.",
+  "Open the analysis": "Analizi aç",
+  "Requests of {url} in {file}": "{file} içinde {url} istekleri",
+  "Show requests": "İstekleri göster",
+  "The slowest {n} are listed.": "En yavaş {n} tanesi listeleniyor.",
+  "This capture has no request to this URL.": "Bu kayıtta bu URL'ye istek yok.",
+  "All captures": "Tüm kayıtlar"
 }
