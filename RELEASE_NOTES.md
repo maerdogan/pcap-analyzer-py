@@ -4,6 +4,10 @@ What the application does is listed in [docs/features.md](docs/features.md). The
 
 ## Unreleased
 
+### Added
+
+- Settings → Application settings: an admin changes the retention, upload limit, time limit, kept captures, tshark, mergecap and opencode paths, GeoIP folder, health check paths, client IP and request ID headers and the JSON activity log online. A saved value wins over the environment and takes effect without a restart; each row shows the value in effect and where it comes from. The values are kept encrypted in the data folder and every change is logged.
+
 ### Changed
 
 - Trend finds one address such as `/api/item/87` as well as a URL shape such as `/api/item/{id}`. Choosing a capture lists that URL's requests in it, slowest first, and the links open Inspect filtered to the URL.

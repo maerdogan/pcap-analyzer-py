@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import causes, vault
+from . import app_settings, causes, vault
 
 AUDIT_KEEP = 10_000
 TOKEN_PREFIX = "pat_"
@@ -92,7 +92,7 @@ def audit_to(workdir, event, client, detail="", user="", **more):
     row = dict(time=time.time(), event=event, outcome=more.pop("outcome", None) or "ok", user=user or "", client=client or "", detail=str(detail or "")[:1000])
     row.update({k: str(v)[:300] for k, v in more.items() if k in AUDIT_FIELDS and v not in (None, "")})
     line = json.dumps(row)
-    if os.environ.get("PCAP_ANALYZER_AUDIT_STDOUT") == "1":
+    if app_settings.get("PCAP_ANALYZER_AUDIT_STDOUT", workdir=workdir) == "1":
         print(json.dumps(dict(audit=row)), flush=True)
     v = vault.of(workdir)
     with _audit_lock:

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Application settings") }}{% endblock %}
+{% block main %}
+<header class="page-head"><div><h1>{{ _("Application settings") }}</h1><p class="muted">{{ _("Changes take effect at once, without a restart. A setting left empty uses the environment variable of the same name, else the default.") }}</p></div></header>
+{% if message %}<p class="ok" role="status">{{ message }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if locked %}<p class="warn" role="alert">{{ _("The data is locked, so the settings saved here are not read yet: the environment applies until the setup admin signs in.") }}</p>{% endif %}
+{% macro in_effect(r) %}
+<div class="hint">{{ _("In effect") }}: <code>{{ now[r.name] if now[r.name] not in ("", None) else "—" }}</code> · {{ {"file": _("saved here"), "env": _("environment variable")}.get(r.source, _("default")) }}</div>
+{% endmacro %}
+<section class="panel flush">
+  <form method="post" action="/app-settings">
+    <input type="hidden" name="csrf_token" value="{{ form_token() }}">
+    <div class="table-wrap"><table class="app-settings">
+      <thead><tr><th>{{ _("Setting") }}</th><th>{{ _("Value") }}</th><th>{{ _("What it does") }}</th></tr></thead>
+      <tbody>
+      {% for r in rows %}{% set id = "s-" ~ r.name | lower | replace("_", "-") %}
+        <tr{% if r.fixed %} class="fixed"{% endif %}>
+          <td>{% if r.fixed %}<code>{{ r.name }}</code>{% else %}<label for="{{ id }}"><code>{{ r.name }}</code></label>{% endif %}</td>
+          <td>
+            {% if r.fixed %}
+            {% elif r.switch %}<select id="{{ id }}" name="{{ r.name }}"><option value="">{{ _("Environment or default") }}</option>{% for o in ("1", "0") %}<option value="{{ o }}" {% if o == r.value %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+            {% else %}<input id="{{ id }}" name="{{ r.name }}" value="{{ r.value }}" placeholder="{{ now[r.name] }}" autocomplete="off" spellcheck="false">{% endif %}
+            {{ in_effect(r) }}
+          </td>
+          <td class="muted">{{ _(help[r.name]) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="actions pad"><button class="primary">{{ _("Save settings") }}</button><a class="button ghost" href="/app-settings">{{ _("Cancel") }}</a></div>
+  </form>
+</section>
+<p class="hint">{{ _("The settings are kept encrypted in the data folder, with the other records.") }}</p>
+{% endblock %}

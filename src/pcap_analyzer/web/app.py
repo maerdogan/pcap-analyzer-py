@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .. import __version__, capture_guide, causes, compare, display_filters, engine, exports, knowledge, records, reports, services, split, stats, store, tshark, vault
+from .. import __version__, app_settings, capture_guide, causes, compare, display_filters, engine, exports, knowledge, parser, records, reports, services, split, stats, store, tshark, vault
 from ..config import Settings
 from . import ai, directory, saved
 from .auth import Auth
@@ -33,7 +33,7 @@ COOKIE = "pcap_session"
 OPEN_PATHS = ("/login", "/language", "/healthz", "/static/")
 CHANGE_PATHS = ("/password", "/logout")  # the only pages open until the first password is changed
 SETUP_PATHS = ("/security", "/password", "/logout")  # and until the setup admin has set the master key
-ADMIN_PATHS = ("/preferences", "/audit", "/tokens", "/users", "/security", "/ai")
+ADMIN_PATHS = ("/preferences", "/audit", "/tokens", "/users", "/security", "/ai", "/app-settings")
 ANALYSIS_PATH = re.compile(r"/(?:a|export|api/a)/([^/]+)")
 API_ANALYSIS_PATH = re.compile(r"/api/v1/analyses/([^/]+)")
 JOB_PATH = re.compile(r"/jobs/([^/]+)")
@@ -47,7 +47,7 @@ AUDIT_LABELS = {
     "api_delete": "Deleted a capture through the API", "thresholds": "Changed the thresholds", "token_created": "Made an API token",
     "token_revoked": "Revoked an API token", "user_added": "Added a user", "user_changed": "Changed a user", "user_password": "Reset a user's password",
     "user_deleted": "Deleted a user", "group_added": "Added a group", "group_changed": "Changed a group", "group_deleted": "Deleted a group",
-    "ldap_settings": "Changed the LDAP settings", "ai_settings": "Changed the AI settings", "vault_set_up": "Set the master key",
+    "ldap_settings": "Changed the LDAP settings", "ai_settings": "Changed the AI settings", "app_settings": "Changed the application settings", "vault_set_up": "Set the master key",
     "master_key_changed": "Changed the master key", "master_key_shown": "Showed the master key", "file_tampered": "A file was changed by hand",
     "audit_export": "Downloaded the activity log",
 }
@@ -240,6 +240,7 @@ def named(path, query):
 def create_app(settings=None, https=False):
     settings = settings or Settings()
     keys = vault.of(settings.workdir)
+    app_settings.use(settings.workdir)
     people = Users(settings, settings.admin_user)
     auth = Auth(settings.admin_user, settings.admin_password, settings.admin_password_hash, settings.workdir / ".admin-password.json", vault=keys, users=people)
     jobs = Jobs(settings)
@@ -1178,6 +1179,61 @@ def create_app(settings=None, https=False):
         ai.save(settings, tool, config, model.strip())
         log(request, "ai_settings", f"tool: {tool}; model: {model}")
         return ai_page(request, message=knowledge.t("AI settings saved."))
+
+    # ---- settings an admin changes online: admins only, which the guard checks
+
+    SETTING_HELP = {
+        "PCAP_ANALYZER_TTL_DAYS": "Days an analysis is kept after it was last opened. Checked every hour.",
+        "PCAP_ANALYZER_MAX_SIZE_MB": "The largest capture that can be uploaded, in MB.",
+        "PCAP_ANALYZER_ANALYSIS_TIMEOUT_S": "Seconds an analysis may take before it is stopped. From the next analysis.",
+        "PCAP_ANALYZER_KEEP_CAPTURE": "1 keeps the capture after the analysis, so packets, graphs and streams can be read again; 0 deletes it. From the next analysis.",
+        "PCAP_ANALYZER_TSHARK": "Full path of tshark. Empty: tshark from PATH. From the next analysis.",
+        "PCAP_ANALYZER_MERGECAP": "Full path of mergecap, which joins the parts of a capture. Empty: mergecap from PATH.",
+        "PCAP_ANALYZER_OPENCODE": "Full path of opencode for AI analysis. Empty: PATH and ~/.local/bin are searched.",
+        "PCAP_ANALYZER_GEOIP_DIR": "Folder with MaxMind GeoLite2 .mmdb files for the country and network of addresses. Empty: nothing is looked up.",
+        "PCAP_ANALYZER_HEALTH_PATHS": "More health check paths, separated by commas, besides /health, /healthz, /ready, /ping, /status and the like. From the next analysis.",
+        "PCAP_ANALYZER_CLIENT_IP_HEADER": "Headers a proxy writes the original client into, tried in this order, separated by commas. From the next analysis.",
+        "PCAP_ANALYZER_REQUEST_ID_HEADER": "The header that follows a request through proxies. From the next analysis.",
+        "PCAP_ANALYZER_AUDIT_STDOUT": "1 also prints each activity log line as JSON to the server log, for a log collector.",
+        "PCAP_ANALYZER_WORKDIR": "Where captures, results and users are kept, encrypted. Set only in the environment: moving the data needs a restart.",
+        "PCAP_ANALYZER_ADMIN_USER": "The setup admin. Set only in the environment.",
+        "PCAP_ANALYZER_MAX_JOBS": "Analyses that run at the same time. Set only in the environment: it takes effect at the next start.",
+    }
+
+    def settings_in_effect():
+        return {
+            "PCAP_ANALYZER_TTL_DAYS": settings.ttl_days, "PCAP_ANALYZER_MAX_SIZE_MB": settings.max_size_mb,
+            "PCAP_ANALYZER_ANALYSIS_TIMEOUT_S": settings.analysis_timeout_s, "PCAP_ANALYZER_KEEP_CAPTURE": "1" if settings.keep_capture else "0",
+            "PCAP_ANALYZER_TSHARK": settings.tshark, "PCAP_ANALYZER_MERGECAP": settings.mergecap, "PCAP_ANALYZER_OPENCODE": ai.binary() or "",
+            "PCAP_ANALYZER_GEOIP_DIR": settings.geoip_dir or "", "PCAP_ANALYZER_HEALTH_PATHS": app_settings.get("PCAP_ANALYZER_HEALTH_PATHS", ""),
+            "PCAP_ANALYZER_CLIENT_IP_HEADER": ",".join(parser.client_ip_headers()), "PCAP_ANALYZER_REQUEST_ID_HEADER": app_settings.get("PCAP_ANALYZER_REQUEST_ID_HEADER", "x-request-id"),
+            "PCAP_ANALYZER_AUDIT_STDOUT": "1" if app_settings.get("PCAP_ANALYZER_AUDIT_STDOUT") == "1" else "0",
+            "PCAP_ANALYZER_WORKDIR": str(settings.workdir), "PCAP_ANALYZER_ADMIN_USER": settings.admin_user, "PCAP_ANALYZER_MAX_JOBS": settings.max_jobs,
+        }
+
+    def app_settings_page(request, form=None, message=None, error=None):
+        saved_now = app_settings.saved(settings.workdir)
+        rows = [dict(name=k, value=(form or {}).get(k, saved_now.get(k, "")), switch=k in app_settings.SWITCHES, fixed=False, source=app_settings.source(k, settings.workdir))
+                for k in app_settings.EDITABLE]
+        rows += [dict(name=k, fixed=True, source="env" if os.environ.get(k) else "default") for k in app_settings.FIXED]
+        return page(request, "app_settings.html", 400 if error else 200, section="app-settings", rows=rows, now=settings_in_effect(), help=SETTING_HELP,
+                    message=message, error=error, locked=not keys.is_unlocked() and keys.is_set_up())
+
+    @app.get("/app-settings", response_class=HTMLResponse)
+    def app_settings_get(request: Request, saved: str = ""):
+        return app_settings_page(request, message=knowledge.t("Settings saved and in effect.") if saved else None)
+
+    @app.post("/app-settings", response_class=HTMLResponse)
+    async def app_settings_save(request: Request):
+        got = await request.form()
+        form = {k: str(got[k]) for k in app_settings.EDITABLE if k in got}
+        try:
+            changed = app_settings.save(settings.workdir, form)
+        except app_settings.Bad as e:
+            return app_settings_page(request, form, error=knowledge.t(str(e), name=e.name, **e.more))
+        if changed:
+            log(request, "app_settings", ", ".join(changed))
+        return RedirectResponse("/app-settings?saved=1", 303)
 
     # ---- users, groups and LDAP: admins only, which the guard checks
 

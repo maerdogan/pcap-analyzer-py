@@ -30,13 +30,14 @@
         <a href="/trend" {% if section == "trend" %}aria-current="page"{% endif %}>{{ ui.icon("trend") }}<span>{{ _("Trend") }}</span></a>
         <a href="/capture-guide" {% if section == "guide" %}aria-current="page"{% endif %}>{{ ui.icon("guide") }}<span>{{ _("Capture guide") }}</span></a>
         <details class="drop-menu" data-drop>
-          <summary {% if section in ("preferences", "users", "security", "ai", "password", "audit") %}aria-current="page"{% endif %}>{{ ui.icon("preferences") }}<span>{{ _("Settings") }}</span></summary>
+          <summary {% if section in ("preferences", "users", "security", "ai", "app-settings", "password", "audit") %}aria-current="page"{% endif %}>{{ ui.icon("preferences") }}<span>{{ _("Settings") }}</span></summary>
           <div class="drop-body">
             {% if who and who.can("admin") %}
             <a href="/preferences" {% if section == "preferences" %}aria-current="page"{% endif %}>{{ _("Preferences") }}</a>
             <a href="/users" {% if section == "users" %}aria-current="page"{% endif %}>{{ _("Users") }}</a>
             <a href="/security" {% if section == "security" %}aria-current="page"{% endif %}>{{ _("Encryption") }}</a>
             <a href="/ai" {% if section == "ai" %}aria-current="page"{% endif %}>{{ _("AI") }}</a>
+            <a href="/app-settings" {% if section == "app-settings" %}aria-current="page"{% endif %}>{{ _("Application settings") }}</a>
             <a href="/audit" {% if section == "audit" %}aria-current="page"{% endif %}>{{ _("Activity log") }}</a>
             {% endif %}
             <a href="/password" {% if section == "password" %}aria-current="page"{% endif %}>{{ _("Password") }}</a>

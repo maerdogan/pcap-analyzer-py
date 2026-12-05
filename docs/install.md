@@ -136,6 +136,8 @@ With a self-signed certificate, add `--cafile cert.pem`. On a server with only `
 
 ## Settings
 
+An admin can change some of these online on **Settings → Application settings**: `PCAP_ANALYZER_TTL_DAYS`, `PCAP_ANALYZER_MAX_SIZE_MB`, `PCAP_ANALYZER_ANALYSIS_TIMEOUT_S`, `PCAP_ANALYZER_KEEP_CAPTURE`, `PCAP_ANALYZER_TSHARK`, `PCAP_ANALYZER_MERGECAP`, `PCAP_ANALYZER_OPENCODE`, `PCAP_ANALYZER_GEOIP_DIR`, `PCAP_ANALYZER_HEALTH_PATHS`, `PCAP_ANALYZER_CLIENT_IP_HEADER`, `PCAP_ANALYZER_REQUEST_ID_HEADER` and `PCAP_ANALYZER_AUDIT_STDOUT`. A value saved there wins over the environment variable and takes effect at once, without a restart; an emptied one gives the environment or the default back. The values are kept encrypted in `app_settings.json` in the data folder, so while the data is locked after a restart the environment applies. Every change is in the activity log. The data folder, the setup admin, the secrets and `PCAP_ANALYZER_MAX_JOBS` stay in the environment.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `PCAP_ANALYZER_ADMIN_USER` | `admin` | Name of the setup admin, who opens the encrypted data after every restart. Other users are made in the app under **Settings → Users** |

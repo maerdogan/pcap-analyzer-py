@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from .. import vault
+from .. import app_settings, vault
 
 TOOLS = {"opencode": "opencode"}
 BIN_ENV = "PCAP_ANALYZER_OPENCODE"
@@ -77,7 +77,7 @@ def save(settings, tool, text, model=""):
 
 def binary():
     """The opencode program: from the environment, else PATH, else where `npm install --prefix ~/.local` puts it. None when missing."""
-    for c in (os.environ.get(BIN_ENV), shutil.which("opencode"), str(Path.home() / ".local/bin/opencode")):
+    for c in (app_settings.get(BIN_ENV), shutil.which("opencode"), str(Path.home() / ".local/bin/opencode")):
         if c and Path(c).is_file() and os.access(c, os.X_OK):
             return c
     return None

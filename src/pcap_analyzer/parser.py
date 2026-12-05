@@ -1,11 +1,10 @@
 """Turn tshark packets into connections, HTTP transactions and TCP events."""
 import math
-import os
 import re
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import causes, privacy, urls
+from . import app_settings, causes, privacy, urls
 from .stats import Quic
 from .tshark import AGG, EVENTS
 
@@ -109,7 +108,7 @@ def nth_header(block, name, i):
 
 def request_id(get):
     """The ID that follows a request through proxies. A W3C trace ID stays the same when a proxy starts a new span."""
-    named = get(os.environ.get("PCAP_ANALYZER_REQUEST_ID_HEADER", "x-request-id").lower())
+    named = get(app_settings.get("PCAP_ANALYZER_REQUEST_ID_HEADER", "x-request-id").lower())
     if named:
         return named
     m = TRACEPARENT.fullmatch((get("traceparent") or "").strip().lower())
@@ -125,7 +124,7 @@ def h2_error(code):
 
 def client_ip_headers():
     """Headers a proxy writes the original client into, in the order they are tried. PCAP_ANALYZER_CLIENT_IP_HEADER sets them, comma separated."""
-    names = os.environ.get("PCAP_ANALYZER_CLIENT_IP_HEADER", "").strip() or CLIENT_IP_HEADERS
+    names = app_settings.get("PCAP_ANALYZER_CLIENT_IP_HEADER", "").strip() or CLIENT_IP_HEADERS
     return [n for n in names.lower().replace(" ", "").split(",") if n]
 
 
@@ -151,7 +150,7 @@ def original_client(get):
 
 def health_paths():
     """Paths of load balancer and Kubernetes health checks. PCAP_ANALYZER_HEALTH_PATHS adds paths, comma separated."""
-    more = os.environ.get("PCAP_ANALYZER_HEALTH_PATHS", "")
+    more = app_settings.get("PCAP_ANALYZER_HEALTH_PATHS", "")
     return HEALTH_PATHS + tuple(p.strip().lower() for p in more.split(",") if p.strip())
 
 
